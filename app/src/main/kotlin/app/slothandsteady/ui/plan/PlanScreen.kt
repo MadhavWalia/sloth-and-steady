@@ -49,6 +49,7 @@ import app.slothandsteady.ui.components.LaneRow
 import app.slothandsteady.ui.day.DaySheet
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import androidx.compose.ui.platform.testTag
 
 @Composable
 fun PlanScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snackbar: SnackbarHostState) {
@@ -60,21 +61,21 @@ fun PlanScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snac
     index = index.coerceIn(1, plan.weeks.size)
     val w = plan.weeks[index - 1]
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
+    Column(Modifier.testTag("PlanScreen").fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
         // The week is a lane block: its number in the gutter, like every lane (no label above the heading).
-        LaneRow("${w.index}") {
+        LaneRow("${w.index}", tag = "WeekHeader-${w.index}") {
             Column {
                 // arrows level with the date; the meta line gets the full width below
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(Fmt.range(w.monday, w.monday.plusDays(6)), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-                    IconButton({ index-- }, enabled = index > 1) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous week") }
-                    IconButton({ index++ }, enabled = index < plan.weeks.size) { Icon(painterResource(R.drawable.ic_chevron_right), "Next week") }
+                    IconButton({ index-- }, Modifier.testTag("PreviousWeekButton"), enabled = index > 1) { Icon(painterResource(R.drawable.ic_chevron_left), "Previous week") }
+                    IconButton({ index++ }, Modifier.testTag("NextWeekButton"), enabled = index < plan.weeks.size) { Icon(painterResource(R.drawable.ic_chevron_right), "Next week") }
                 }
                 Text(listOfNotNull("Week ${w.index} of ${plan.weeks.size}", w.phase.label, w.label, "${kmText(w.plannedKm)}\u00A0km".takeIf { w.plannedKm > 0 }).joinToString("\u00A0· "),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (index != current) TextButton({ index = current }, Modifier.padding(start = 62.dp)) { Text("Back to this week") }
+        if (index != current) TextButton({ index = current }, Modifier.testTag("ThisWeekButton").padding(start = 62.dp)) { Text("Back to this week") }
         w.note?.let { AdjustmentLine(it, Modifier.padding(horizontal = 22.dp).padding(bottom = 8.dp)) }
         w.days.forEach { d -> DayRow(d, plan, today) { sheet = d } }
         LaneEnd()
@@ -88,7 +89,7 @@ private fun DayRow(d: Day, plan: Plan, today: LocalDate, onClick: () -> Unit) {
     val isToday = d.date == today
     val c = MaterialTheme.colorScheme
     // Clay means "act now": only today's weekday is clay; the rest are muted.
-    LaneRow(Fmt.weekday.format(d.date).uppercase(), Modifier.clickable(onClick = onClick).then(if (isToday) Modifier.background(c.primaryContainer.copy(alpha = 0.35f)) else Modifier),
+    LaneRow(Fmt.weekday.format(d.date).uppercase(), Modifier.clickable(onClick = onClick).then(if (isToday) Modifier.background(c.primaryContainer.copy(alpha = 0.35f)) else Modifier), tag = "DayRow-${d.date}",
         small = true, gutterColor = if (isToday) c.primary else c.onSurfaceVariant) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (lld/12-ui-testing.md, phase 5). Never merged into release. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- exported so `adb shell am broadcast` (the shell user) can reach it; debug builds only -->
+        <receiver
+            android:name="app.slothandsteady.debug.DebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.slothandsteady.debug.FIRE_MORNING" />
+                <action android:name="app.slothandsteady.debug.FIRE_EVENING" />
+                <action android:name="app.slothandsteady.debug.REFRESH_WIDGET" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

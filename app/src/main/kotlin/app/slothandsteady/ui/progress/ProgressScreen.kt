@@ -28,11 +28,12 @@ import app.slothandsteady.ui.components.LaneEnd
 import app.slothandsteady.ui.components.LaneRow
 import app.slothandsteady.ui.components.StaggerChart
 import java.time.LocalDate
+import androidx.compose.ui.platform.testTag
 
 @Composable
 fun ProgressScreen(plan: Plan, state: State, today: LocalDate, onReviewGoal: () -> Unit) {
     val week = plan.weekOf(today)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
+    Column(Modifier.testTag("ProgressScreen").fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
         Column(Modifier.padding(horizontal = 22.dp, vertical = 16.dp)) {
             Text("Progress", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
             week?.let {
@@ -44,7 +45,7 @@ fun ProgressScreen(plan: Plan, state: State, today: LocalDate, onReviewGoal: () 
         Text("WHERE EACH GOAL STANDS", Modifier.padding(horizontal = 22.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         StaggerChart(plan.standings, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         plan.standings.forEachIndexed { i, s ->
-            LaneRow("${i + 1}") {
+            LaneRow("${i + 1}", tag = "ProgressLane-${i + 1}") {
                 Column {
                     Row {
                         Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)

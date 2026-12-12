@@ -43,6 +43,7 @@ import app.slothandsteady.ui.components.SlothMark
 import app.slothandsteady.ui.day.DaySheet
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import androidx.compose.ui.platform.testTag
 
 @Composable
 fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snackbar: SnackbarHostState, onReviewGoal: () -> Unit = {}) {
@@ -51,7 +52,7 @@ fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, sna
     val day = plan.day(today)
     val week = plan.weekOf(today)
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
+    Column(Modifier.testTag("TodayScreen").fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
         TopBar(today)
         NowLane(day, plan, onOpen = { sheet = it },
             onDone = { d -> if (!d.done) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm); model.update { Actions.toggleDone(it, d.date) }; if (d.session.readinessCheck && !d.done) sheet = d },
@@ -63,7 +64,7 @@ fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, sna
         }
         LaneEnd()
         plan.day(today.plusDays(1))?.let { t ->
-            Row(Modifier.fillMaxWidth().clickable { sheet = t }.padding(horizontal = 22.dp, vertical = 16.dp)) {
+            Row(Modifier.testTag("TomorrowRow").fillMaxWidth().clickable { sheet = t }.padding(horizontal = 22.dp, vertical = 16.dp)) {
                 Text("Tomorrow", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
                 Text(t.session.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
@@ -75,7 +76,7 @@ fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, sna
 
 @Composable
 fun TopBar(today: LocalDate) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.testTag("TopBar").fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         SlothMark(34.dp)
         Spacer(Modifier.width(10.dp))
         Text("Sloth and Steady", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -85,7 +86,7 @@ fun TopBar(today: LocalDate) {
 
 @Composable
 fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit, onSkip: (Day) -> Unit) {
-    LaneRow("NOW", if (day != null) Modifier.clickable { onOpen(day) } else Modifier) {
+    LaneRow("NOW", if (day != null) Modifier.clickable { onOpen(day) } else Modifier, tag = "NowLane") {
         Column {
             if (day == null) {
                 Text(if (plan.weeks.isEmpty()) "No plan yet" else "Nothing planned today", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
@@ -116,7 +117,7 @@ fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit,
                 Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     when {
                         day.done -> { PillButton("Done", { onDone(day) }, Modifier.weight(1f), done = true); PillButton("Undo", { onDone(day) }, filled = false) }
-                        day.skipped -> { PillButton("Skipped", { onSkip(day) }, Modifier.weight(1f), filled = false); PillButton("Undo", { onSkip(day) }, filled = false) }
+                        day.skipped -> { PillButton("Skipped", { onSkip(day) }, Modifier.weight(1f), filled = false, tag = "SkipButton"); PillButton("Undo", { onSkip(day) }, filled = false) }
                         else -> { PillButton("Done", { onDone(day) }, Modifier.weight(1f)); PillButton("Skip", { onSkip(day) }, filled = false) }
                     }
                 }

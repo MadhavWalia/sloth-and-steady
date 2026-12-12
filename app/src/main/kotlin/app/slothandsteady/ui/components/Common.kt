@@ -30,8 +30,15 @@ import androidx.compose.ui.unit.dp
 import app.slothandsteady.R
 import app.slothandsteady.engine.SessionType
 import app.slothandsteady.engine.Standing
+import androidx.compose.ui.platform.testTag
 
 fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier = clickable(onClick = onClick)
+
+/**
+ * A test tag from a visible label: "Go to today" -> "GoToToday". Every screen and component carries a tag
+ * matching its Kotlin name, and repeated items a suffix (lld/12-ui-testing.md, phase 5; rule in CLAUDE.md).
+ */
+fun tagOf(label: String): String = label.split(Regex("[^A-Za-z0-9]+")).filter { it.isNotEmpty() }.joinToString("") { it.replaceFirstChar(Char::uppercaseChar) }
 
 fun typeLabel(t: SessionType): String = when (t) {
     SessionType.EASY -> "EASY"; SessionType.LONG -> "LONG RUN"; SessionType.QUALITY -> "WORKOUT"
@@ -42,7 +49,7 @@ fun typeLabel(t: SessionType): String = when (t) {
 /** The sloth mark (icon level). Decorative unless [description] is given. */
 @Composable
 fun SlothMark(size: Dp, modifier: Modifier = Modifier, full: Boolean = false, description: String? = null) {
-    Image(painterResource(if (full) R.drawable.sloth_full else R.drawable.sloth_mark), description, modifier.size(size))
+    Image(painterResource(if (full) R.drawable.sloth_full else R.drawable.sloth_mark), description, modifier.testTag("SlothMark").size(size))
 }
 
 /**
@@ -55,7 +62,7 @@ fun StaggerChart(standings: List<Standing>, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val label = MaterialTheme.typography.labelSmall
     val desc = standings.withIndex().joinToString(". ") { (i, s) -> "Lane ${i + 1}, ${s.name}: ${s.phrase}" }
-    Column(modifier.fillMaxWidth().semantics { contentDescription = desc }) {
+    Column(modifier.testTag("StaggerChart").fillMaxWidth().semantics { contentDescription = desc }) {
         // extra height so the last curve ends above the legend instead of touching it
         Canvas(Modifier.fillMaxWidth().height((44 + 34 * standings.size.coerceAtLeast(1)).dp)) {
             val laneGap = 34.dp.toPx()
@@ -96,7 +103,7 @@ fun HistoryLine(history: List<Double>, modifier: Modifier = Modifier, labels: Li
     val c = MaterialTheme.colorScheme
     val shown = history.takeLast(12)
     val shownLabels = labels.takeLast(12)
-    Column(modifier.fillMaxWidth()) {
+    Column(modifier.testTag("HistoryLine").fillMaxWidth()) {
     Canvas(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "History of the last ${shown.size} weeks" }) {
         val y = 14.dp.toPx()
         drawLine(c.outline, Offset(0f, y), Offset(size.width, y), 2.dp.toPx())

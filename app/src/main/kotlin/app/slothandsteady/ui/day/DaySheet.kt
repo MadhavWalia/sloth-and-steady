@@ -38,6 +38,9 @@ import app.slothandsteady.ui.Fmt
 import app.slothandsteady.ui.components.PillButton
 import app.slothandsteady.ui.components.typeLabel
 import java.time.LocalDate
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.semantics.semantics
 
 /** Strength routines carried over from Sub4 (lld/11-open-questions.md Q7). */
 object Strength {
@@ -63,7 +66,7 @@ fun DaySheet(day: Day, plan: Plan, model: AppModel, today: LocalDate, onDismiss:
     val timed = s.type == SessionType.TIME_TRIAL || s.type == SessionType.RACE
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 22.dp).navigationBarsPadding()) {
+        Column(Modifier.semantics { testTagsAsResourceId = true }.testTag("DaySheet").fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 22.dp).navigationBarsPadding()) {
             Text(s.title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
             Text(Fmt.weekdayDay.format(day.date) + " · Week ${day.week} · " + typeLabel(s.type).lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             plan.paceFor(s).takeIf { it.isNotEmpty() }?.let { Text(it, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface) }
@@ -90,10 +93,10 @@ fun DaySheet(day: Day, plan: Plan, model: AppModel, today: LocalDate, onDismiss:
                     PillButton("Done", {
                         if (day.done) model.update { Actions.setStatus(it, day.date, null) }
                         else { model.update { Actions.setStatus(it, day.date, Status.DONE) }; if (s.readinessCheck) checkOpen = true else onDismiss() }
-                    }, Modifier.weight(1f), done = day.done)
+                    }, Modifier.weight(1f), done = day.done, tag = "SheetDoneButton")
                     PillButton(if (day.skipped) "Skipped" else "Skip", {
                         model.update { Actions.setStatus(it, day.date, if (day.skipped) null else Status.SKIPPED) }; onDismiss()
-                    }, Modifier.weight(1f), filled = false)
+                    }, Modifier.weight(1f), filled = false, tag = "SheetSkipButton")
                 }
                 PillButton(if (timed) (if (day.result == null) "Log time" else "Change time") else "Log distance and time", { logOpen = true },
                     Modifier.fillMaxWidth().padding(top = 10.dp), filled = false)

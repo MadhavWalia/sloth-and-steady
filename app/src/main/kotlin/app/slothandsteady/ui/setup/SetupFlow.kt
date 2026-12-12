@@ -43,6 +43,8 @@ import app.slothandsteady.ui.forms.GoalForm
 import app.slothandsteady.ui.forms.GoalKind
 import app.slothandsteady.ui.forms.TrainingForm
 import java.time.LocalDate
+import androidx.compose.ui.platform.testTag
+import app.slothandsteady.ui.components.tagOf
 
 private enum class Step { WELCOME, KIND, GOAL, DAYS, SIDE, SIDE_GOAL, FINISH }
 
@@ -61,7 +63,7 @@ fun SetupFlow(model: AppModel, today: LocalDate) {
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        Column(Modifier.testTag("SetupFlow-${tagOf(step.name)}").fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             when (step) {
                 Step.WELCOME -> Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.height(32.dp))
@@ -75,7 +77,7 @@ fun SetupFlow(model: AppModel, today: LocalDate) {
                 Step.KIND -> {
                     Header("What's your main goal?", "It drives your plan. You can add side goals next.")
                     GoalKind.entries.forEachIndexed { i, k ->
-                        LaneRow("${i + 1}", Modifier.clickable { kind = k; step = Step.GOAL }) {
+                        LaneRow("${i + 1}", Modifier.clickable { kind = k; step = Step.GOAL }, tag = "GoalKind-${k.name}") {
                             Column {
                                 Text(k.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                                 Text(k.blurb, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -100,7 +102,7 @@ fun SetupFlow(model: AppModel, today: LocalDate) {
                 Step.SIDE -> {
                     Header("Track a side goal?", "Side goals run in their own lane alongside your plan.")
                     listOf(GoalKind.VOLUME, GoalKind.CONSISTENCY).forEachIndexed { i, k ->
-                        LaneRow("${i + 2}", Modifier.clickable { sideKind = k; step = Step.SIDE_GOAL }) {
+                        LaneRow("${i + 2}", Modifier.clickable { sideKind = k; step = Step.SIDE_GOAL }, tag = "SideKind-${k.name}") {
                             Column {
                                 Text(k.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                                 Text(k.blurb, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

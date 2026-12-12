@@ -36,6 +36,7 @@ import app.slothandsteady.ui.today.TodayScreen
 import app.slothandsteady.ui.you.YouScreen
 import java.time.LocalDate
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.testTag
 
 enum class Tab(val label: String, val icon: Int) {
     TODAY("Today", R.drawable.ic_nav_today), PLAN("Plan", R.drawable.ic_nav_plan),
@@ -88,7 +89,7 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
         bottomBar = {
             if (!wide) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { t ->
-                    NavigationBarItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(painterResource(t.icon), null) }, label = { label(t) }, colors = itemColors)
+                    NavigationBarItem(selected = tab == t, onClick = { tab = t }, modifier = Modifier.testTag("Nav-${t.label}"), icon = { Icon(painterResource(t.icon), null) }, label = { label(t) }, colors = itemColors)
                 }
             }
         },
@@ -96,7 +97,7 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().padding(inner)) {
             if (wide) androidx.compose.material3.NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { t ->
-                    androidx.compose.material3.NavigationRailItem(selected = tab == t, onClick = { tab = t }, icon = { Icon(painterResource(t.icon), null) }, label = { label(t) },
+                    androidx.compose.material3.NavigationRailItem(selected = tab == t, onClick = { tab = t }, modifier = Modifier.testTag("Nav-${t.label}"), icon = { Icon(painterResource(t.icon), null) }, label = { label(t) },
                         colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.onSurface, selectedTextColor = MaterialTheme.colorScheme.onSurface,
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,

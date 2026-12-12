@@ -53,6 +53,8 @@ import app.slothandsteady.ui.forms.TrainingForm
 import app.slothandsteady.ui.forms.kindOf
 import java.time.LocalDate
 import java.time.LocalTime
+import androidx.compose.ui.platform.testTag
+import app.slothandsteady.ui.components.tagOf
 
 private sealed interface Editing {
     data class GoalEdit(val goal: Goal?, val kind: GoalKind, val role: Role) : Editing
@@ -69,7 +71,7 @@ fun YouScreen(model: AppModel, plan: Plan, state: State, today: LocalDate) {
     var confirmRemove by remember { mutableStateOf<Goal?>(null) }
     BackHandler(enabled = editing != null) { editing = null }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().imePadding()) {
+    Column(Modifier.testTag("YouScreen").fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().imePadding()) {
         when (val e = editing) {
             is Editing.GoalEdit -> Column(Modifier.padding(22.dp)) {
                 Text(if (e.goal == null) "New ${if (e.role == Role.MAIN) "main" else "side"} goal" else "Edit goal", Modifier.semantics { heading() },
@@ -103,13 +105,13 @@ private fun Overview(model: AppModel, plan: Plan, state: State, today: LocalDate
     Text("You", Modifier.padding(start = 22.dp, top = 16.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
     SectionTitle("Goals", Modifier.padding(horizontal = 22.dp))
     state.goals.forEachIndexed { i, g ->
-        LaneRow("${i + 1}", Modifier.clickable { onEdit(Editing.GoalEdit(g, kindOf(g), g.role)) }) {
+        LaneRow("${i + 1}", Modifier.clickable { onEdit(Editing.GoalEdit(g, kindOf(g), g.role)) }, tag = "GoalRow-${i + 1}") {
             Row {
                 Column(Modifier.weight(1f)) {
                     Text(g.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                     Text(if (g.role == Role.MAIN) "Main goal · drives the plan" else "Side goal", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (g.role == Role.SIDE) TextButton({ onRemove(g) }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) { Text("Remove") }
+                if (g.role == Role.SIDE) TextButton({ onRemove(g) }, Modifier.testTag("RemoveGoalButton-${i + 1}"), colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) { Text("Remove") }
             }
         }
     }
@@ -123,7 +125,7 @@ private fun Overview(model: AppModel, plan: Plan, state: State, today: LocalDate
 
     SectionTitle("Breaks", Modifier.padding(horizontal = 22.dp))
     state.breaks.sortedBy { it.start }.forEach { b ->
-        LaneRow("${b.days}d", Modifier.clickable { onEdit(Editing.BreakEdit(b)) }, small = true) {
+        LaneRow("${b.days}d", Modifier.clickable { onEdit(Editing.BreakEdit(b)) }, small = true, tag = "BreakRow-${b.start}") {
             Column {
                 Text(b.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Text("${Fmt.range(b.start, b.end)} · " + when {
@@ -159,7 +161,7 @@ private fun ReminderRow(label: String, r: Reminder, onChange: (Reminder) -> Unit
     var pick by remember { mutableStateOf(false) }
     val time = runCatching { LocalTime.parse(r.time) }.getOrDefault(LocalTime.of(6, 0))
     SwitchRow(label, r.on, { onChange(r.copy(on = it)) }, sub = "At ${r.time}. Tap the time to change it.")
-    TextButton({ pick = true }) { Text("Change time (${r.time})") }
+    TextButton({ pick = true }, Modifier.testTag("ChangeTimeButton-${tagOf(label)}")) { Text("Change time (${r.time})") }
     if (pick) {
         val st = rememberTimePickerState(time.hour, time.minute, is24Hour = true)
         AlertDialog(onDismissRequest = { pick = false }, text = { TimePicker(st) },

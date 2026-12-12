@@ -55,6 +55,8 @@ import app.slothandsteady.ui.components.PillButton
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import androidx.compose.ui.platform.testTag
+import app.slothandsteady.ui.components.tagOf
 
 enum class GoalKind(val title: String, val blurb: String) {
     RACE("Race time", "5K to marathon, with a target time or just to finish."),
@@ -74,13 +76,13 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun <T> Chips(options: List<T>, selected: T?, label: (T) -> String, onSelect: (T) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }) }
+        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }, modifier = Modifier.testTag("Chip-${tagOf(label(o))}")) }
     }
 }
 
 @Composable
 fun NumberField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, error: String? = null, decimal: Boolean = true) {
-    OutlinedTextField(value, onChange, modifier.fillMaxWidth(), label = { Text(label) }, singleLine = true, isError = error != null,
+    OutlinedTextField(value, onChange, modifier.testTag("NumberField-${tagOf(label)}").fillMaxWidth(), label = { Text(label) }, singleLine = true, isError = error != null,
         supportingText = { error?.let { Text(it) } }, keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number))
 }
 
@@ -88,7 +90,7 @@ fun NumberField(label: String, value: String, onChange: (String) -> Unit, modifi
 @Composable
 fun DateField(label: String, date: LocalDate, onChange: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    OutlinedButton({ open = true }, modifier.fillMaxWidth()) { Text("$label: ${Fmt.dayYear.format(date)}") }
+    OutlinedButton({ open = true }, modifier.testTag("DateField-${tagOf(label)}").fillMaxWidth()) { Text("$label: ${Fmt.dayYear.format(date)}") }
     if (open) {
         val st = rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
         DatePickerDialog(onDismissRequest = { open = false },
@@ -104,7 +106,7 @@ fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit, sub: 
             Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             sub?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Switch(checked, onChange)
+        Switch(checked, onChange, Modifier.testTag("Switch-${tagOf(text)}"))
     }
 }
 
@@ -195,7 +197,7 @@ fun GoalForm(kind: GoalKind, initial: Goal?, role: Role, today: LocalDate, onSav
             }
         }
         SectionTitle("Name")
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Goal name (optional)") }, singleLine = true)
+        OutlinedTextField(name, { name = it }, Modifier.testTag("GoalNameField").fillMaxWidth(), label = { Text("Goal name (optional)") }, singleLine = true)
         errors.forEach { Text(it, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             onCancel?.let { PillButton("Cancel", it, filled = false) }
@@ -242,7 +244,7 @@ fun BreakForm(initial: Break?, today: LocalDate, onSave: (Break) -> Unit, onDele
         SwitchRow("This already happened", after, { after = it; reason = if (it) BreakReason.ILLNESS else BreakReason.TRAVEL }, "For illness or injury you're adding afterwards.")
         if (after) Chips(listOf(BreakReason.ILLNESS, BreakReason.INJURY, BreakReason.OTHER), reason, { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } }) { reason = it }
         else Chips(BreakMode.entries, mode, { if (it == BreakMode.NO_RUNNING) "No running" else "Easy runs if possible" }) { mode = it }
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("Name, like Tokyo or Flu") }, singleLine = true)
+        OutlinedTextField(name, { name = it }, Modifier.testTag("BreakNameField").fillMaxWidth().padding(top = 8.dp), label = { Text("Name, like Tokyo or Flu") }, singleLine = true)
         DateField("From", start, { start = it; if (end.isBefore(it)) end = it }, Modifier.padding(top = 8.dp))
         DateField("To", end, { end = it; if (start.isAfter(it)) start = it }, Modifier.padding(top = 8.dp))
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

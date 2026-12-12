@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.slothandsteady.engine.hms
+import androidx.compose.ui.platform.testTag
 
 /**
  * A race time picker in the Material 3 time-input style (m3.material.io/components/time-pickers):
@@ -49,7 +51,7 @@ import app.slothandsteady.engine.hms
 fun DurationField(label: String, seconds: Int?, onChange: (Int?) -> Unit, modifier: Modifier = Modifier,
                   emptyText: String = "not set", clearText: String? = null, distanceM: Double? = null) {
     var open by remember { mutableStateOf(false) }
-    OutlinedButton({ open = true }, modifier.fillMaxWidth().padding(top = 8.dp)) {
+    OutlinedButton({ open = true }, modifier.testTag("DurationField-${app.slothandsteady.ui.components.tagOf(label)}").fillMaxWidth().padding(top = 8.dp)) {
         Text("$label: ${seconds?.let { hms(it.toDouble()).replace(' ', ' ') } ?: emptyText}")
     }
     if (open) DurationDialog(label, seconds, distanceM, clearText,
@@ -87,7 +89,8 @@ class DurationState(initial: Int) {
 fun DurationInput(state: DurationState, distanceM: Double?, autoFocus: Boolean = true) {
     val focus = remember { List(3) { FocusRequester() } }
     LaunchedEffect(Unit) { if (autoFocus) runCatching { focus[if (state.h.text.toIntOrNull() == 0) 1 else 0].requestFocus() } }
-    Column {
+    // a dialog is its own window: expose its tags as resource ids here too
+    Column(Modifier.semantics { testTagsAsResourceId = true }.testTag("DurationInput")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.Center) {
             TimeBox(state.h, { state.h = it }, "Hours", 99, focus[0], focus[1], Modifier.weight(1f))
             Colon()
@@ -129,7 +132,7 @@ private fun TimeBox(value: TextFieldValue, onValue: (TextFieldValue) -> Unit, la
                     onValue(TextFieldValue(digits, TextRange(digits.length)))
                     if (digits.length == 2 && v.text != value.text) next?.requestFocus()
                 },
-                Modifier.focusRequester(me).semantics { contentDescription = label }
+                Modifier.testTag("TimeBox-$label").focusRequester(me).semantics { contentDescription = label }
                     .onFocusChanged {
                         focused = it.isFocused
                         // select all on entry, so typing replaces the value like the M3 time input
