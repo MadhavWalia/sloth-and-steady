@@ -159,16 +159,18 @@ private fun Message(text: String) {
  * background drawable, which stretches to the lane's height (a Glance view can't size a line to a sibling).
  */
 @Composable
-private fun Lane(gutter: String, big: Boolean = false, now: Boolean = false, fill: Boolean = false, nowBg: Int = app.slothandsteady.R.drawable.widget_now_lane,
-                 content: @Composable () -> Unit) {
-    // NOW sits on the infield with a green label; goal lanes carry the clay wash behind their numeral (D51)
-    // fill: the today panel takes the whole height of a small or medium widget, so the infield isn't cut short
-    Row((if (fill) GlanceModifier.fillMaxSize() else GlanceModifier.fillMaxWidth()).background(ImageProvider(if (now) nowBg else app.slothandsteady.R.drawable.widget_lane_gutter))) {
-        Box(GlanceModifier.width(34.dp).padding(top = if (big) 8.dp else 12.dp), contentAlignment = Alignment.TopCenter) {
+private fun Lane(gutter: String, modifier: GlanceModifier = GlanceModifier.fillMaxWidth(), big: Boolean = false, now: Boolean = false,
+                 nowBg: Int = app.slothandsteady.R.drawable.widget_now_lane, content: @Composable () -> Unit) {
+    // NOW sits on the infield with a green label; goal lanes carry the clay wash behind their numeral (D51).
+    // Gutter and content are centred vertically, so NOW and the numerals sit mid-lane (owner, 13 Dec 2026).
+    Row(modifier.background(ImageProvider(if (now) nowBg else app.slothandsteady.R.drawable.widget_lane_gutter)), verticalAlignment = Alignment.CenterVertically) {
+        Box(GlanceModifier.width(34.dp), contentAlignment = Alignment.Center) {
             if (big) Image(ImageProvider(numeralBitmap(LocalContext.current, gutter)), gutter, GlanceModifier.width(22.dp).height(26.dp), colorFilter = ColorFilter.tint(W.clay))
             else Text(gutter, style = TextStyle(color = if (now) W.good else W.clay, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = condensed))
         }
-        Box(GlanceModifier.defaultWeight().padding(start = 12.dp, end = 14.dp, top = if (big) 4.dp else 10.dp, bottom = if (big) 4.dp else 10.dp)) { content() }
+        // goal lanes are centred and share the height, so they need less padding (a stacked medium lane is ~68 dp)
+        val v = if (big) 3.dp else 8.dp
+        Box(GlanceModifier.defaultWeight().padding(start = 12.dp, end = 14.dp, top = v, bottom = v)) { content() }
     }
 }
 
@@ -176,23 +178,14 @@ private fun Lane(gutter: String, big: Boolean = false, now: Boolean = false, fil
 private fun HLine() = Box(GlanceModifier.fillMaxWidth().height(2.dp).background(W.line)) {}
 
 @Composable
-private fun Now(plan: Plan, day: Day?, today: LocalDate, small: Boolean, showSkip: Boolean = false, compact: Boolean = small) {
-    Lane("NOW", now = true, fill = compact, nowBg = when {
-        small -> app.slothandsteady.R.drawable.widget_now_small
-        compact -> app.slothandsteady.R.drawable.widget_now_medium
-        else -> app.slothandsteady.R.drawable.widget_now_lane
-    }) {
+private fun Now(plan: Plan, day: Day?, today: LocalDate, small: Boolean, showSkip: Boolean = false) {
+    // small: the whole widget is the today panel; larger sizes: the top lane
+    Lane("NOW", if (small) GlanceModifier.fillMaxSize() else GlanceModifier.fillMaxWidth(), now = true,
+        nowBg = if (small) app.slothandsteady.R.drawable.widget_now_small else app.slothandsteady.R.drawable.widget_now_lane) {
         Column {
             val s = day?.session
-            Text(s?.title ?: "Nothing planned", maxLines = 2, style = TextStyle(color = W.ink, fontSize = if (compact) 17.sp else 20.sp, fontWeight = FontWeight.Bold, fontFamily = condensed))
-            if (s != null && s.isRun) {
-                val pace = plan.paceFor(s).split(" ").firstOrNull { it.contains(':') }      // "5:12" or "6:24–7:02"
-                // compact sizes show the distance; the pace range needs the larger widget's width
-                // a logged distance replaces the planned one, so Done itself stays one word (D52)
-                val km = day?.entry?.km?.takeIf { day.done }?.let { "${kmText(it)}\u00A0km logged" } ?: if (s.km > 0) "${kmText(s.km)}\u00A0km" else null
-                Text(listOfNotNull(pace?.takeIf { !compact }?.let { "$it\u00A0/km" }, km, if (s.minutes > 0 && !day.done) "${s.minutes}\u00A0min" else null).joinToString("   "),   // spaced like the app, no dots
-                    maxLines = 1, style = TextStyle(color = W.infieldMuted, fontSize = 13.sp))
-            }
+            Text(s?.title ?: "Nothing planned", maxLines = 2, style = TextStyle(color = W.ink, fontSize = if (small) 17.sp else 20.sp, fontWeight = FontWeight.Bold, fontFamily = condensed))
+            if (s != null && s.isRun) Text(figures(plan, day, showPace = !small), maxLines = 1, style = TextStyle(color = W.infieldMuted, fontSize = 13.sp))
             if (day != null && day.session.actionable) {
                 Spacer(GlanceModifier.height(8.dp))
                 Row(GlanceModifier.fillMaxWidth()) {
@@ -206,6 +199,45 @@ private fun Now(plan: Plan, day: Day?, today: LocalDate, small: Boolean, showSki
                     }
                 }
             }
+        }
+    }
+}
+
+/** Pace (when there's room), km (the logged distance once done, so Done stays one word, D52) and minutes, spaced like the app. */
+private fun figures(plan: Plan, day: Day?, showPace: Boolean): String {
+    val s = day?.session ?: return ""
+    val pace = plan.paceFor(s).split(" ").firstOrNull { it.contains(':') }      // "5:12" or "6:24–7:02"
+    val km = day.entry?.km?.takeIf { day.done }?.let { "${kmText(it)}\u00A0km logged" } ?: if (s.km > 0) "${kmText(s.km)}\u00A0km" else null
+    return listOfNotNull(pace?.takeIf { showPace }?.let { "$it\u00A0/km" }, km, if (s.minutes > 0 && !day.done) "${s.minutes}\u00A0min" else null).joinToString("   ")
+}
+
+/** Today as one row for the medium size: title and km on the left, Done on the right. */
+@Composable
+private fun NowRow(plan: Plan, day: Day?, modifier: GlanceModifier) {
+    Lane("NOW", modifier, now = true) {
+        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(GlanceModifier.defaultWeight()) {
+                Text(day?.session?.title ?: "Nothing planned", maxLines = 2, style = TextStyle(color = W.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = condensed))
+                if (day?.session?.isRun == true) Text(figures(plan, day, showPace = false), maxLines = 1, style = TextStyle(color = W.infieldMuted, fontSize = 12.sp))
+            }
+            if (day != null && day.session.actionable) {
+                Spacer(GlanceModifier.width(8.dp))
+                val params = actionParametersOf(TodayWidget.dateKey to day.date.toString())
+                WButton(if (day.skipped) "Skipped" else "Done", done = day.done, filled = !day.skipped, modifier = GlanceModifier.width(92.dp),
+                    action = { actionRunCallback<ToggleDoneAction>(params) })
+            }
+        }
+    }
+}
+
+/** One goal lane: name, track band, phrase. */
+@Composable
+private fun GoalLaneW(st: Standing, number: Int, modifier: GlanceModifier, phraseLines: Int = 1) {
+    Lane("$number", modifier, big = true) {
+        Column {
+            Text(st.name, maxLines = 1, style = TextStyle(color = W.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium))
+            Rail(st, number, LocalSize.current.width - 64.dp)
+            Phrase(st, lines = phraseLines)
         }
     }
 }
@@ -227,16 +259,12 @@ private fun WButton(text: String, filled: Boolean, modifier: GlanceModifier, don
 
 @Composable
 private fun Medium(plan: Plan, day: Day?, today: LocalDate) {
-    Row(GlanceModifier.fillMaxSize()) {
-        Box(GlanceModifier.defaultWeight()) { Now(plan, day, today, small = false, compact = true) }
+    // stacked like the 4x3 and large sizes (owner, 13 Dec 2026): today on top, the main goal below, sharing the height
+    Column(GlanceModifier.fillMaxSize()) {
+        NowRow(plan, day, GlanceModifier.fillMaxWidth().defaultWeight())
         plan.standings.firstOrNull()?.let { st ->
-            Column(GlanceModifier.width(LocalSize.current.width * 0.46f).padding(start = 4.dp, end = 14.dp, top = 12.dp)) {
-                // the full goal name on its own lines (target included)
-                Text(st.name, maxLines = 2, style = TextStyle(color = W.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                Rail(st, 1, LocalSize.current.width * 0.46f - 18.dp)
-                // the phrase matters most at a glance: two lines here, so "at risk" is never the part that's cut off
-                Phrase(st, lines = 2)
-            }
+            HLine()
+            GoalLaneW(st, 1, GlanceModifier.fillMaxWidth().defaultWeight(), phraseLines = 2)
         }
     }
 }
@@ -245,24 +273,20 @@ private fun Medium(plan: Plan, day: Day?, today: LocalDate) {
 private fun Large(plan: Plan, day: Day?, today: LocalDate) {
     Column(GlanceModifier.fillMaxSize()) {
         Now(plan, day, today, small = false, showSkip = true)
-        // whole lanes only, measured from the renders: NOW about 140 dp, a lane about 68 dp (lld/07-widget.md).
-        // Goal lanes come first; Tomorrow shows only if room is left after them.
+        // Whole lanes only (NOW about 140 dp, a lane at least 62 dp), sharing whatever height is left so no strip is
+        // empty at the bottom. Goal lanes come first; Tomorrow only when a lane's worth of room is spare.
         val height = LocalSize.current.height.value
-        val lanes = ((height - 140) / 68).toInt().coerceIn(1, 3)
-        val roomForTomorrow = height - 140 - lanes * 68 >= 30
-        plan.standings.take(lanes).forEachIndexed { i, st ->
-            HLine()
-            Lane("${i + 1}", big = true) {
-                Column {
-                    Text(st.name, maxLines = 1, style = TextStyle(color = W.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                    Rail(st, i + 1, LocalSize.current.width - 64.dp)
-                    Phrase(st)
-                }
+        val lanes = ((height - 140) / 62).toInt().coerceIn(1, minOf(3, plan.standings.size.coerceAtLeast(1)))
+        val tomorrow = plan.day(today.plusDays(1))?.takeIf { height - 140 - lanes * 62 >= 40 }
+        Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
+            plan.standings.take(lanes).forEachIndexed { i, st ->
+                HLine()
+                GoalLaneW(st, i + 1, GlanceModifier.fillMaxWidth().defaultWeight())
             }
         }
-        plan.day(today.plusDays(1))?.takeIf { roomForTomorrow }?.let { t ->
+        tomorrow?.let { t ->
             HLine()
-            Text("Tomorrow · ${t.session.title}", GlanceModifier.padding(start = 46.dp, top = 8.dp), maxLines = 1, style = TextStyle(color = W.muted, fontSize = 12.sp))
+            Text("Tomorrow · ${t.session.title}", GlanceModifier.padding(start = 46.dp, top = 8.dp, bottom = 10.dp), maxLines = 1, style = TextStyle(color = W.muted, fontSize = 12.sp))
         }
     }
 }

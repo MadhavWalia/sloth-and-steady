@@ -77,6 +77,8 @@ fun LaneRow(
     background: Color = Color.Transparent, line: Color = MaterialTheme.colorScheme.outlineVariant,
     gutterContent: (@Composable () -> Unit)? = null,
     vertical: Dp = 14.dp,
+    /** Centre the gutter label vertically (the NOW lane, as in the widget) instead of aligning it with the first line. */
+    gutterCentered: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     // a tag passed in the caller's modifier wins over the default (the first testTag in a chain is the one kept)
@@ -85,7 +87,8 @@ fun LaneRow(
     }) {
         Box(Modifier.width(gutterWidth()).fillMaxHeight().background(gutterBg).drawBehind {
             drawRect(line, topLeft = Offset(size.width - 2.dp.toPx(), 0f), size = size.copy(width = 2.dp.toPx()))
-        }.padding(top = if (small) vertical + 4.dp else 12.dp), contentAlignment = Alignment.TopCenter) {
+        }.padding(top = if (gutterCentered) 0.dp else if (small) vertical + 4.dp else 12.dp),
+            contentAlignment = if (gutterCentered) Alignment.Center else Alignment.TopCenter) {
             when {
                 gutterContent != null -> gutterContent()
                 gutter.isNotEmpty() -> Text(gutter, style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.headlineMedium.bib(),

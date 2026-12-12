@@ -130,8 +130,9 @@ class ComponentSheetsTest {
         Caption("rest day"); NowLane(rest, m, {}, {}, {})
         Caption("on a break, optional session"); NowLane(e.day(edge.today), e, {}, {}, {})
         Caption("ill (break added after)"); NowLane(ill, m, {}, {}, {})
-        Caption("nothing planned"); NowLane(null, m, {}, {}, {})
-        Caption("no plan yet"); NowLane(null, Engine.build(State(), mid.today), {}, {}, {})
+        Caption("nothing planned"); NowLane(null, m, {}, {}, {}, today = mid.today)
+        Caption("before the plan starts"); NowLane(null, plan(fresh, today = fresh.state.main!!.start.minusDays(2)), {}, {}, {}, today = fresh.state.main!!.start.minusDays(2))
+        Caption("no plan yet"); NowLane(null, Engine.build(State(), mid.today), {}, {}, {}, today = mid.today)
         LaneEnd()
     }
 

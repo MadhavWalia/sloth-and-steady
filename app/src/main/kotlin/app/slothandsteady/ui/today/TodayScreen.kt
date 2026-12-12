@@ -87,7 +87,7 @@ fun TopBar(today: LocalDate) {
 fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit, onSkip: (Day) -> Unit, today: LocalDate = LocalDate.now()) {
     // today sits on the infield (D51); the NOW label is green, Done stays clay (act now)
     val x = app.slothandsteady.ui.theme.Sloth.colors
-    LaneRow("NOW", if (day != null) Modifier.clickable { onOpen(day) } else Modifier, tag = "NowLane", gutterColor = x.good, background = x.infield) {
+    LaneRow("NOW", if (day != null) Modifier.clickable { onOpen(day) } else Modifier, tag = "NowLane", gutterColor = x.good, background = x.infield, gutterCentered = true) {
         Column {
             if (day == null) {
                 Text(when {
