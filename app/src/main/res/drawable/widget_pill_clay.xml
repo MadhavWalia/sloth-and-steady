@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The filled pill (Done): clay, 48 dp tall. A drawable, so it's round on every Android version (D52). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_clay" />
+    <corners android:radius="24dp" />
+</shape>

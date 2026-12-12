@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The 2 dp gutter line of a widget lane, drawn as a background that stretches to the lane's height. -->
+<!-- A goal lane's gutter: the clay wash behind the numeral, then the 2 dp gutter line (D51). Stretches to the lane's height. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="33dp" android:gravity="left|fill_vertical">
+        <shape android:shape="rectangle"><solid android:color="@color/widget_gutter_wash" /></shape>
+    </item>
     <item android:left="33dp" android:width="2dp" android:gravity="left|fill_vertical">
         <shape android:shape="rectangle"><solid android:color="@color/widget_lane_line" /></shape>
     </item>

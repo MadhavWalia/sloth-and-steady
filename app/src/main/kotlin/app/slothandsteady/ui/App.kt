@@ -30,7 +30,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.slothandsteady.R
 import app.slothandsteady.data.AppModel
 import app.slothandsteady.ui.plan.PlanScreen
-import app.slothandsteady.ui.progress.ProgressScreen
+import app.slothandsteady.ui.goal.GoalDetailScreen
+import app.slothandsteady.ui.goal.GoalsScreen
 import app.slothandsteady.ui.setup.SetupFlow
 import app.slothandsteady.ui.today.TodayScreen
 import app.slothandsteady.ui.you.YouScreen
@@ -40,7 +41,7 @@ import androidx.compose.ui.platform.testTag
 
 enum class Tab(val label: String, val icon: Int) {
     TODAY("Today", R.drawable.ic_nav_today), PLAN("Plan", R.drawable.ic_nav_plan),
-    PROGRESS("Progress", R.drawable.ic_nav_progress), YOU("You", R.drawable.ic_nav_you),
+    GOALS("Goals", R.drawable.ic_nav_progress), YOU("You", R.drawable.ic_nav_you),
 }
 
 /**
@@ -60,6 +61,8 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
         onPauseOrDispose { }
     }
     var tab by rememberSaveable { mutableStateOf(startTab) }
+    // the goal whose detail is open (D50); Back closes it before anything else
+    var openGoal by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
@@ -72,13 +75,16 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
     }
     val plan = model.plan(today)
     // System Back from another tab returns to Today before leaving the app.
-    BackHandler(enabled = tab != Tab.TODAY) { tab = Tab.TODAY }
+    BackHandler(enabled = openGoal != null || tab != Tab.TODAY) { if (openGoal != null) openGoal = null else tab = Tab.TODAY }
 
     // Wide screens (tablets, unfolded foldables) get a navigation rail; phones a bottom bar.
-    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+    val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val wide = width >= 600
+    // expanded width: the Goals tab shows the list and the open goal side by side (Material list-detail)
+    val twoPane = width >= 840
     val itemColors = NavigationBarItemDefaults.colors(
         selectedIconColor = MaterialTheme.colorScheme.onSurface, selectedTextColor = MaterialTheme.colorScheme.onSurface,
-        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant)
     val label: @Composable (Tab) -> Unit = { t -> Text(t.label, style = MaterialTheme.typography.labelLarge.copy(fontSize = MaterialTheme.typography.bodySmall.fontSize)) }
 
@@ -89,7 +95,7 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
         bottomBar = {
             if (!wide) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { t ->
-                    NavigationBarItem(selected = tab == t, onClick = { tab = t }, modifier = Modifier.testTag("Nav-${t.label}"), icon = { Icon(painterResource(t.icon), null) }, label = { label(t) }, colors = itemColors)
+                    NavigationBarItem(selected = tab == t, onClick = { tab = t; openGoal = null }, modifier = Modifier.testTag("Nav-${t.label}"), icon = { Icon(painterResource(t.icon), null) }, label = { label(t) }, colors = itemColors)
                 }
             }
         },
@@ -97,23 +103,32 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().padding(inner)) {
             if (wide) androidx.compose.material3.NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { t ->
-                    androidx.compose.material3.NavigationRailItem(selected = tab == t, onClick = { tab = t }, modifier = Modifier.testTag("Nav-${t.label}"), icon = { Icon(painterResource(t.icon), null) }, label = { label(t) },
+                    androidx.compose.material3.NavigationRailItem(selected = tab == t, onClick = { tab = t; openGoal = null }, modifier = Modifier.testTag("Nav-${t.label}"), icon = { Icon(painterResource(t.icon), null) }, label = { label(t) },
                         colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.onSurface, selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                             unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant, unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant))
                 }
             }
             // on wide screens the lanes stop at a readable 720 dp, centred
             Box(Modifier.weight(1f).fillMaxSize().then(if (wide) Modifier.navigationBarsPadding() else Modifier), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
-              Box(Modifier.widthIn(max = 720.dp)) {
+              Box(Modifier.widthIn(max = if (twoPane && tab == Tab.GOALS) 1200.dp else 720.dp)) {
                 // fade-through between destinations (Material motion); instant with Remove animations
-                androidx.compose.animation.Crossfade(tab, label = "tab") { current -> when (current) {
-                    Tab.TODAY -> TodayScreen(model, plan, state, today, snackbar) { tab = Tab.YOU }
-                    Tab.PLAN -> PlanScreen(model, plan, state, today, snackbar)
-                    Tab.PROGRESS -> ProgressScreen(plan, state, today) { tab = Tab.YOU }
-                    Tab.YOU -> YouScreen(model, plan, state, today)
-                } }
+                val goal = openGoal
+                androidx.compose.animation.Crossfade(tab to (goal != null && !(twoPane && tab == Tab.GOALS)), label = "tab") { (current, detail) ->
+                    if (detail && goal != null) GoalDetailScreen(model, plan, state, today, goal, onBack = { openGoal = null })
+                    else when (current) {
+                        Tab.TODAY -> TodayScreen(model, plan, state, today, snackbar) { openGoal = it }
+                        Tab.PLAN -> PlanScreen(model, plan, state, today, snackbar)
+                        Tab.GOALS -> if (twoPane) androidx.compose.foundation.layout.Row {
+                            Box(Modifier.weight(0.42f)) { GoalsScreen(plan, state, today, { openGoal = it }, selected = goal ?: plan.standings.firstOrNull()?.goalId) }
+                            Box(Modifier.weight(0.58f)) {
+                                (goal ?: plan.standings.firstOrNull()?.goalId)?.let { GoalDetailScreen(model, plan, state, today, it, onBack = { openGoal = null }, showBack = false) }
+                            }
+                        } else GoalsScreen(plan, state, today, { openGoal = it })
+                        Tab.YOU -> YouScreen(model, plan, state, today) { openGoal = it }
+                    }
+                }
               }
             }
         }

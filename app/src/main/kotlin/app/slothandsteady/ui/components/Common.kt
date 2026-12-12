@@ -53,40 +53,44 @@ fun SlothMark(size: Dp, modifier: Modifier = Modifier, full: Boolean = false, de
 }
 
 /**
- * The curved staggered-start chart for Progress: every goal's marker against its
- * on-schedule tick on curving lanes, with a behind / ahead legend.
+ * The Goals overview (D50, D51): every goal's marker on its own short track band, all against one shared
+ * on-schedule tick, with a behind / ahead legend. One picture for the group, as Material asks.
  */
 @Composable
 fun StaggerChart(standings: List<Standing>, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
+    val x = app.slothandsteady.ui.theme.Sloth.colors
     val measurer = rememberTextMeasurer()
-    val label = MaterialTheme.typography.labelSmall
+    val markerStyle = MaterialTheme.typography.labelSmall.copy(fontFamily = app.slothandsteady.ui.theme.BarlowBib,
+        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, color = c.surface)
     val desc = standings.withIndex().joinToString(". ") { (i, s) -> "Lane ${i + 1}, ${s.name}: ${s.phrase}" }
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
     Column(modifier.testTag("StaggerChart").fillMaxWidth().semantics { contentDescription = desc }) {
-        // extra height so the last curve ends above the legend instead of touching it
-        Canvas(Modifier.fillMaxWidth().height((44 + 34 * standings.size.coerceAtLeast(1)).dp)) {
-            val laneGap = 34.dp.toPx()
-            val top = 18.dp.toPx()
-            val bend = size.width * 0.66f
+        val laneH = 30.dp * scale
+        Canvas(Modifier.fillMaxWidth().height(laneH * standings.size.coerceAtLeast(1) + 8.dp)) {
+            val lane = laneH.toPx(); val band = 12.dp.toPx(); val r = 11.dp.toPx() * scale
+            val tickX = size.width / 2
             standings.forEachIndexed { i, s ->
-                val y = top + i * laneGap
-                // a lane: straight, then curving away like the bend of a track
-                val path = Path().apply {
-                    moveTo(0f, y); lineTo(bend - i * 10.dp.toPx(), y)
-                    quadraticTo(size.width - 20.dp.toPx() - i * 16.dp.toPx(), y, size.width - 4.dp.toPx() - i * 24.dp.toPx(), y + laneGap * 1.4f)
-                }
-                drawPath(path, c.outline, style = Stroke(2.dp.toPx()))
-                val tickX = bend * 0.78f - i * 6.dp.toPx()
-                drawLine(c.onSurface, Offset(tickX, y - 12.dp.toPx()), Offset(tickX, y + 12.dp.toPx()), strokeWidth = 3.dp.toPx())
-                val mx = (tickX + s.rail.toFloat() * bend * 0.6f).coerceIn(12.dp.toPx(), bend)
-                drawCircle(c.onSurface, 11.dp.toPx(), Offset(mx, y))
-                numeral(measurer, "${i + 1}", Offset(mx, y), label.copy(color = c.surface))
+                val y = 4.dp.toPx() + lane * i + lane / 2
+                drawRoundRect(x.track, topLeft = Offset(0f, y - band / 2), size = androidx.compose.ui.geometry.Size(size.width, band),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(band / 2))
+                drawRect(x.trackLine, topLeft = Offset(6.dp.toPx(), y - band / 2 + 2.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width - 12.dp.toPx(), 1.5.dp.toPx()))
+                drawRect(x.trackLine, topLeft = Offset(6.dp.toPx(), y + band / 2 - 3.5.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width - 12.dp.toPx(), 1.5.dp.toPx()))
+            }
+            // the one shared tick: where every goal should be today
+            drawRect(c.onSurface, topLeft = Offset(tickX - 1.5.dp.toPx(), 0f), size = androidx.compose.ui.geometry.Size(3.dp.toPx(), size.height))
+            standings.forEachIndexed { i, s ->
+                val y = 4.dp.toPx() + lane * i + lane / 2
+                val mx = (tickX + s.rail.toFloat() * (size.width / 2 - r - 2.dp.toPx())).coerceIn(r, size.width - r)
+                drawCircle(c.onSurface, r, Offset(mx, y))
+                numeral(measurer, "${i + 1}", Offset(mx, y), markerStyle)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("← behind", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-            Text("tick = on schedule", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-            Text("ahead →", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            // words only: the legend's position already says left and right (no typed arrows, craft floor)
+            Text("Behind", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            Text("Tick: on schedule", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+            Text("Ahead", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
         }
     }
 }
@@ -96,29 +100,34 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.numeral(m: TextMeas
     drawText(r, topLeft = Offset(at.x - r.size.width / 2f, at.y - r.size.height / 2f))
 }
 
-/** A row of week-by-week history dots: on the line = on schedule, below = behind. */
+/**
+ * A goal's trend (goal detail): one dot per completed week over a faded track band; on the band's centre line =
+ * on schedule, below = behind, above = ahead. Week labels sit in their own row so they never touch a dot.
+ */
 @Composable
 fun HistoryLine(history: List<Double>, modifier: Modifier = Modifier, labels: List<String> = emptyList()) {
     if (history.isEmpty()) return
     val c = MaterialTheme.colorScheme
-    val shown = history.takeLast(12)
-    val shownLabels = labels.takeLast(12)
+    val x = app.slothandsteady.ui.theme.Sloth.colors
+    val shown = history.takeLast(8)
+    val shownLabels = labels.takeLast(8)
     Column(modifier.testTag("HistoryLine").fillMaxWidth()) {
-    Canvas(Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "History of the last ${shown.size} weeks" }) {
-        val y = 14.dp.toPx()
-        drawLine(c.outline, Offset(0f, y), Offset(size.width, y), 2.dp.toPx())
-        val step = size.width / shown.size
-        shown.forEachIndexed { i, v ->
-            val x = step * (i + 0.5f)
-            drawCircle(c.onSurface, 4.5.dp.toPx(), Offset(x, y - v.toFloat() * 24.dp.toPx() * (if (v < 0) 1f else 0.5f)))
+        Canvas(Modifier.fillMaxWidth().height(52.dp).semantics { contentDescription = "Trend over the last ${shown.size} weeks" }) {
+            val y = size.height / 2
+            drawRoundRect(x.track.copy(alpha = 0.45f), topLeft = Offset(0f, y - 5.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 10.dp.toPx()),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()))
+            val step = size.width / shown.size
+            shown.forEachIndexed { i, v ->
+                val px = step * (i + 0.5f)
+                drawCircle(c.onSurface, 5.dp.toPx(), Offset(px, y - v.toFloat() * 18.dp.toPx()))
+            }
         }
-    }
-    // week labels under the dots; a break week names itself ("W4 · ill")
-    if (shownLabels.size == shown.size) Row(Modifier.fillMaxWidth()) {
-        shownLabels.forEach { l ->
-            Text(l, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
+        // week labels under the dots; a break week names itself ("W4 · ill")
+        if (shownLabels.size == shown.size) Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
+            shownLabels.forEach { l ->
+                Text(l, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
+            }
         }
-    }
     }
 }

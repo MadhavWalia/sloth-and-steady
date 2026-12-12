@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget ground with 8 dp corners: Glance's cornerRadius only works from Android 12 (lld/07-widget.md). -->
+<!-- Widget ground. Android 12+ clips to the system widget radius (TodayWidget); this 16 dp matches it on older
+     versions, where Glance's cornerRadius has no effect (D52, lld/07-widget.md). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/widget_bg" />
-    <corners android:radius="8dp" />
+    <corners android:radius="16dp" />
 </shape>

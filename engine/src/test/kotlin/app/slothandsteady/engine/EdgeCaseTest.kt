@@ -114,7 +114,7 @@ class EdgeCaseTest {
         assertTrue("no decimals on a 1,000 km goal: \"${vol.phrase}\"", !vol.phrase.contains('.'))
         assertTrue(vol.facts.all { !it.value.contains(Regex("""\d\.\d""")) })
         val race = plan.standing("h")!!.facts
-        assertEquals("Predicted finish", race[0].label)
+        assertEquals("If you raced today", race[0].label)
         assertTrue("to the minute: ${race[0].value}", Regex("""^\d:\d\d$""").matches(race[0].value))
         assertTrue(race[0].note!!.endsWith("target"))
         assertEquals("Race day", race[1].label)

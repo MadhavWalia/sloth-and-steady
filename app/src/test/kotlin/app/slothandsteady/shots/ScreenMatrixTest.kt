@@ -44,7 +44,7 @@ class ScreenMatrixTest(private val case: Case) {
         val f = Fixtures.named(case.fixture)
         val state = case.mutate(f.state)
         val model = AppModel(StateStore(tmp.root).also { it.save(state) }) { f.today }
-        val tab = when (case.subject) { "plan" -> Tab.PLAN; "progress" -> Tab.PROGRESS; "you" -> Tab.YOU; else -> Tab.TODAY }
+        val tab = when (case.subject) { "plan" -> Tab.PLAN; "goals" -> Tab.GOALS; "you" -> Tab.YOU; else -> Tab.TODAY }
         compose.setContent { SlothTheme(case.dark) { Frame(case.width, case.font) { AppRoot(model, f.today, tab) } } }
         case.steps.forEach { compose.onNodeWithTag(it).performClick(); compose.waitForIdle() }
         compose.onNodeWithTag(Shots.FRAME).captureRoboImage(Shots.path(case.name), roborazziOptions = Shots.options)
@@ -77,13 +77,22 @@ class ScreenMatrixTest(private val case: Case) {
             Case("plan", "mid_plan", font = Font.F200, width = S),
             Case("plan", "on_break", dark = true),
             Case("plan", "mid_plan", width = T),
-        )) + screen("progress", listOf(
-            Case("progress", "mid_plan", dark = true),
-            Case("progress", "year_of_logs", dark = true),
-            Case("progress", "mid_plan", font = Font.F130),
-            Case("progress", "mid_plan", font = Font.F200, width = S),
-            Case("progress", "mid_plan", width = T),
+        )) + screen("goals", listOf(
+            Case("goals", "mid_plan", dark = true),
+            Case("goals", "year_of_logs", dark = true),
+            Case("goals", "mid_plan", font = Font.F130),
+            Case("goals", "mid_plan", font = Font.F200, width = S),
+            Case("goals", "mid_plan", width = T),
         )) + listOf(
+            // goal detail, opened the way a person does: tap the lane on Today
+            Case("goal", "mid_plan", state = "mid_plan-race", steps = listOf("GoalLane-1")),
+            Case("goal", "mid_plan", state = "mid_plan-race", dark = true, steps = listOf("GoalLane-1")),
+            Case("goal", "mid_plan", state = "mid_plan-distance", steps = listOf("GoalLane-2")),
+            Case("goal", "mid_plan", state = "mid_plan-habit", steps = listOf("GoalLane-3")),
+            Case("goal", "at_risk", state = "at_risk-race", steps = listOf("GoalLane-1")),
+            Case("goal", "at_risk", state = "at_risk-distance", font = Font.F130, steps = listOf("GoalLane-2")),
+            Case("goal", "edge_long_text", state = "edge_long_text-race", font = Font.F200, width = S, steps = listOf("GoalLane-1")),
+        ) + listOf(
             Case("you", "mid_plan"),
             Case("you", "mid_plan", dark = true),
             Case("you", "mid_plan", font = Font.F130),
@@ -95,10 +104,10 @@ class ScreenMatrixTest(private val case: Case) {
             Case("setup", "first_run", state = "welcome"),
             Case("setup", "first_run", state = "welcome", dark = true),
             Case("setup", "first_run", state = "welcome", font = Font.F200, width = S),
-            Case("setup", "first_run", state = "kind", steps = listOf("SetUpMyGoalButton")),
-            Case("setup", "first_run", state = "kind", dark = true, steps = listOf("SetUpMyGoalButton")),
-            Case("setup", "first_run", state = "race-form", steps = listOf("SetUpMyGoalButton", "GoalKind-RACE")),
-            Case("setup", "first_run", state = "race-form", font = Font.F130, steps = listOf("SetUpMyGoalButton", "GoalKind-RACE")),
+            Case("setup", "first_run", state = "kind", steps = listOf("GetStartedButton")),
+            Case("setup", "first_run", state = "kind", dark = true, steps = listOf("GetStartedButton")),
+            Case("setup", "first_run", state = "race-form", steps = listOf("GetStartedButton", "GoalKind-RACE")),
+            Case("setup", "first_run", state = "race-form", font = Font.F130, steps = listOf("GetStartedButton", "GoalKind-RACE")),
         )
     }
 }

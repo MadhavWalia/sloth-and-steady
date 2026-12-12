@@ -68,7 +68,7 @@ fun DaySheet(day: Day, plan: Plan, model: AppModel, today: LocalDate, onDismiss:
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.semantics { testTagsAsResourceId = true }.testTag("DaySheet").fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 22.dp).navigationBarsPadding()) {
             Text(s.title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-            Text(Fmt.weekdayDay.format(day.date) + " · Week ${day.week} · " + typeLabel(s.type).lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(Fmt.date(day.date, today) + " · Week ${day.week} · " + typeLabel(s.type).lowercase().replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             plan.paceFor(s).takeIf { it.isNotEmpty() }?.let { Text(it, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface) }
             if (s.detail.isNotEmpty()) Text(s.detail, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (day.brk != null && s != day.original) Text("Planned: ${day.original.title}", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -89,7 +89,7 @@ fun DaySheet(day: Day, plan: Plan, model: AppModel, today: LocalDate, onDismiss:
             if (s.readinessCheck) Text("Readiness check: ${BuildUp.READINESS}", Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
 
             if (canLog) {
-                Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                app.slothandsteady.ui.components.ButtonRow(Modifier.padding(top = 20.dp)) {
                     PillButton("Done", {
                         if (day.done) model.update { Actions.setStatus(it, day.date, null) }
                         else { model.update { Actions.setStatus(it, day.date, Status.DONE) }; if (s.readinessCheck) checkOpen = true else onDismiss() }
@@ -98,12 +98,13 @@ fun DaySheet(day: Day, plan: Plan, model: AppModel, today: LocalDate, onDismiss:
                         model.update { Actions.setStatus(it, day.date, if (day.skipped) null else Status.SKIPPED) }; onDismiss()
                     }, Modifier.weight(1f), filled = false, tag = "SheetSkipButton")
                 }
-                PillButton(if (timed) (if (day.result == null) "Log time" else "Change time") else "Log distance and time", { logOpen = true },
-                    Modifier.fillMaxWidth().padding(top = 10.dp), filled = false)
-                if (s.readinessCheck && day.done) PillButton("Answer the readiness check", { checkOpen = true }, Modifier.fillMaxWidth().padding(top = 10.dp), filled = false)
             }
-            if (!day.date.isBefore(today) && s.type != SessionType.RACE && s.actionable) {
-                PillButton("Move to another day", { moveOpen = true }, Modifier.fillMaxWidth().padding(top = 10.dp), filled = false)
+            // quieter actions as short text buttons in one row (D52)
+            val canMove = !day.date.isBefore(today) && s.type != SessionType.RACE && s.actionable
+            if (canLog || canMove) Row(Modifier.padding(top = 8.dp)) {
+                if (canLog) app.slothandsteady.ui.components.TextAction(if (timed) "Log time" else "Log run", { logOpen = true })
+                if (canLog && s.readinessCheck && day.done) app.slothandsteady.ui.components.TextAction("Readiness check", { checkOpen = true })
+                if (canMove) app.slothandsteady.ui.components.TextAction("Move", { moveOpen = true })
             }
         }
     }
@@ -120,14 +121,14 @@ fun DaySheet(day: Day, plan: Plan, model: AppModel, today: LocalDate, onDismiss:
     if (moveOpen) {
         val week = plan.weekOf(day.date)
         val options = week?.days.orEmpty().filter { it.date != day.date && !it.date.isBefore(today) && it.session.type != SessionType.RACE }
-        AlertDialog(onDismissRequest = { moveOpen = false }, confirmButton = { TextButton({ moveOpen = false }) { Text("Cancel") } },
+        AlertDialog(onDismissRequest = { moveOpen = false }, confirmButton = { app.slothandsteady.ui.components.TextAction("Cancel", { moveOpen = false }) },
             title = { Text("Swap ${s.title} with") },
             text = {
                 Column {
                     if (options.isEmpty()) Text("No other days left this week.")
                     options.forEach { o ->
-                        TextButton({ model.update { Actions.swap(it, day.date, o.date) }; moveOpen = false; onDismiss() }, Modifier.fillMaxWidth()) {
-                            Text("${Fmt.weekdayDay.format(o.date)} · ${o.session.title}", Modifier.fillMaxWidth())
+                        TextButton({ model.update { Actions.swap(it, day.date, o.date) }; moveOpen = false; onDismiss() }, Modifier.fillMaxWidth(), colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
+                            Text("${Fmt.date(o.date, today)} · ${o.session.title}", Modifier.fillMaxWidth())
                         }
                     }
                 }
@@ -135,15 +136,14 @@ fun DaySheet(day: Day, plan: Plan, model: AppModel, today: LocalDate, onDismiss:
     }
     if (checkOpen) AlertDialog(onDismissRequest = { checkOpen = false },
         title = { Text("Readiness check") }, text = { Text(BuildUp.READINESS) },
-        confirmButton = { TextButton({ model.update { Actions.setCheck(it, day.date, true) }; checkOpen = false; onDismiss(); onMessage("Check passed. Next stage starts next week.") }) { Text("All true") } },
-        dismissButton = { TextButton({ model.update { Actions.setCheck(it, day.date, false) }; checkOpen = false; onDismiss(); onMessage("Not yet. The same stage repeats next week.") }) { Text("Not yet") } })
+        confirmButton = { app.slothandsteady.ui.components.TextAction("All true", { model.update { Actions.setCheck(it, day.date, true) }; checkOpen = false; onDismiss(); onMessage("Check passed. Next stage starts next week.") }) },
+        dismissButton = { app.slothandsteady.ui.components.TextAction("Not yet", { model.update { Actions.setCheck(it, day.date, false) }; checkOpen = false; onDismiss(); onMessage("Not yet. The same stage repeats next week.") }) })
 }
 
 @Composable
 private fun LogDialog(day: Day, timed: Boolean, raceDistanceM: Double?, onDismiss: () -> Unit, onSave: (Double?, Int?) -> Unit) {
     var km by remember { mutableStateOf(day.entry?.km?.let { kmText(it) } ?: if (timed) "" else kmText(day.session.km)) }
-    var time by remember { mutableStateOf(day.result?.sec?.let { hms(it.toDouble()) } ?: day.entry?.sec?.let { hms(it.toDouble()) } ?: "") }
-    val timeOk = time.isBlank() || parseTime(time) != null
+    var sec by remember { mutableStateOf(day.result?.sec ?: day.entry?.sec) }
     val kmVal = km.replace(',', '.').toDoubleOrNull()
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text(if (timed) "Log your time" else "Log this run") },
@@ -151,10 +151,10 @@ private fun LogDialog(day: Day, timed: Boolean, raceDistanceM: Double?, onDismis
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!timed) OutlinedTextField(km, { km = it }, label = { Text("Distance (km)") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                OutlinedTextField(time, { time = it }, label = { Text("Time (h:mm:ss or mm:ss)") }, singleLine = true, isError = !timeOk,
-                    supportingText = { if (!timeOk) Text("Use h:mm:ss or mm:ss") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                app.slothandsteady.ui.forms.DurationField("Time", sec, { sec = it }, emptyText = if (timed) "not set" else "optional", clearText = "Clear",
+                    distanceM = if (timed) raceDistanceM else kmVal?.times(1000))
             }
         },
-        confirmButton = { TextButton({ onSave(kmVal, parseTime(time)) }, enabled = timeOk && (!timed || parseTime(time) != null)) { Text("Save") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } })
+        confirmButton = { app.slothandsteady.ui.components.TextAction("Save", { onSave(kmVal, sec) }, enabled = !timed || sec != null) },
+        dismissButton = { app.slothandsteady.ui.components.TextAction("Cancel", onDismiss) })
 }

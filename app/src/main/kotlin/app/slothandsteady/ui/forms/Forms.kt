@@ -57,6 +57,9 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import androidx.compose.ui.platform.testTag
 import app.slothandsteady.ui.components.tagOf
+import app.slothandsteady.ui.components.TextAction
+import app.slothandsteady.ui.components.ButtonRow
+import androidx.compose.foundation.layout.size
 
 enum class GoalKind(val title: String, val blurb: String) {
     RACE("Race time", "5K to marathon, with a target time or just to finish."),
@@ -67,16 +70,21 @@ enum class GoalKind(val title: String, val blurb: String) {
 
 fun kindOf(g: Goal): GoalKind = when (g) { is RaceGoal -> GoalKind.RACE; is VolumeGoal -> GoalKind.VOLUME; is ConsistencyGoal -> GoalKind.CONSISTENCY; is BuildUpGoal -> GoalKind.BUILDUP }
 
+/** Kept for call sites in this package; the one style lives in the kit (D52). */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), modifier.padding(top = 20.dp, bottom = 8.dp).semantics { heading() }, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
+fun SectionTitle(text: String, modifier: Modifier = Modifier) = app.slothandsteady.ui.components.SectionTitle(text, modifier)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> Chips(options: List<T>, selected: T?, label: (T) -> String, onSelect: (T) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }, modifier = Modifier.testTag("Chip-${tagOf(label(o))}")) }
+        // selected = infield green plus a drawn check, so selection is never colour alone (D52)
+        options.forEach { o ->
+            val on = o == selected
+            FilterChip(selected = on, onClick = { onSelect(o) }, label = { Text(label(o)) }, modifier = Modifier.testTag("Chip-${tagOf(label(o))}"),
+                leadingIcon = if (on) { { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(app.slothandsteady.R.drawable.ic_check), null,
+                    Modifier.size(18.dp)) } } else null)
+        }
     }
 }
 
@@ -90,12 +98,12 @@ fun NumberField(label: String, value: String, onChange: (String) -> Unit, modifi
 @Composable
 fun DateField(label: String, date: LocalDate, onChange: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    OutlinedButton({ open = true }, modifier.testTag("DateField-${tagOf(label)}").fillMaxWidth()) { Text("$label: ${Fmt.dayYear.format(date)}") }
+    app.slothandsteady.ui.components.PickerField(label, Fmt.date(date), app.slothandsteady.R.drawable.ic_calendar, { open = true }, modifier, tag = "DateField-${tagOf(label)}")
     if (open) {
         val st = rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
         DatePickerDialog(onDismissRequest = { open = false },
-            confirmButton = { TextButton({ st.selectedDateMillis?.let { onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }; open = false }) { Text("OK") } },
-            dismissButton = { TextButton({ open = false }) { Text("Cancel") } }) { DatePicker(st) }
+            confirmButton = { TextAction("OK", { st.selectedDateMillis?.let { onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }; open = false }) },
+            dismissButton = { TextAction("Cancel", { open = false }) }) { DatePicker(st) }
     }
 }
 
@@ -106,7 +114,9 @@ fun SwitchRow(text: String, checked: Boolean, onChange: (Boolean) -> Unit, sub: 
             Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             sub?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Switch(checked, onChange, Modifier.testTag("Switch-${tagOf(text)}"))
+        // on = infield green, not clay (clay is only for act now, D52)
+        Switch(checked, onChange, Modifier.testTag("Switch-${tagOf(text)}"), colors = androidx.compose.material3.SwitchDefaults.colors(
+            checkedTrackColor = MaterialTheme.colorScheme.tertiary, checkedThumbColor = MaterialTheme.colorScheme.surface))
     }
 }
 
@@ -199,7 +209,7 @@ fun GoalForm(kind: GoalKind, initial: Goal?, role: Role, today: LocalDate, onSav
         SectionTitle("Name")
         OutlinedTextField(name, { name = it }, Modifier.testTag("GoalNameField").fillMaxWidth(), label = { Text("Goal name (optional)") }, singleLine = true)
         errors.forEach { Text(it, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        ButtonRow(Modifier.padding(top = 20.dp)) {
             onCancel?.let { PillButton("Cancel", it, filled = false) }
             PillButton("Save", {
                 if (errors.isNotEmpty()) return@PillButton
@@ -208,7 +218,7 @@ fun GoalForm(kind: GoalKind, initial: Goal?, role: Role, today: LocalDate, onSav
                 onSave(when (kind) {
                     GoalKind.RACE -> RaceGoal(id, role, n.ifEmpty { defaultRaceName(dist, targetSec) }, start, dist, raceDate, targetSec,
                         Fitness(recentSec?.let { Result(recentDist, it, today) }, weeklyKm ?: 0.0, level), strength)
-                    GoalKind.VOLUME -> { val km = targetKm.replace(',', '.').toDouble(); VolumeGoal(id, role, n.ifEmpty { "${kmText(km)}\u00A0km by ${Fmt.dayYear.format(end)}" }, start, km, end, weeklyKm ?: 0.0) }
+                    GoalKind.VOLUME -> { val km = targetKm.replace(',', '.').toDouble(); VolumeGoal(id, role, n.ifEmpty { "${kmText(km)}\u00A0km by ${Fmt.short(end, today)}" }, start, km, end, weeklyKm ?: 0.0) }
                     GoalKind.CONSISTENCY -> ConsistencyGoal(id, role, n.ifEmpty { "$runs runs a week" }, start, runs, if (hasEnd) end else null, level)
                     GoalKind.BUILDUP -> BuildUpGoal(id, role, n.ifEmpty { "Up to ${BuildUp.STAGES[stage].name.lowercase()}" }, start, injury, stage)
                 })
@@ -247,9 +257,9 @@ fun BreakForm(initial: Break?, today: LocalDate, onSave: (Break) -> Unit, onDele
         OutlinedTextField(name, { name = it }, Modifier.testTag("BreakNameField").fillMaxWidth().padding(top = 8.dp), label = { Text("Name, like Tokyo or Flu") }, singleLine = true)
         DateField("From", start, { start = it; if (end.isBefore(it)) end = it }, Modifier.padding(top = 8.dp))
         DateField("To", end, { end = it; if (start.isAfter(it)) start = it }, Modifier.padding(top = 8.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        onDelete?.let { TextAction("Delete break", it, Modifier.padding(top = 12.dp)) }
+        ButtonRow(Modifier.padding(top = 12.dp)) {
             PillButton("Cancel", onCancel, filled = false)
-            onDelete?.let { PillButton("Delete", it, filled = false) }
             PillButton("Save", {
                 onSave(Break(initial?.id ?: Actions.newId(), name.trim().ifEmpty { if (after) reason.name.lowercase().replaceFirstChar { it.uppercase() } else "Break" },
                     start, end, if (after) BreakMode.NO_RUNNING else mode, if (after) BreakKind.AFTER else BreakKind.PLANNED, if (after) reason else BreakReason.TRAVEL))

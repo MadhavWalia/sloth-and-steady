@@ -51,9 +51,10 @@ import androidx.compose.ui.platform.testTag
 fun DurationField(label: String, seconds: Int?, onChange: (Int?) -> Unit, modifier: Modifier = Modifier,
                   emptyText: String = "not set", clearText: String? = null, distanceM: Double? = null) {
     var open by remember { mutableStateOf(false) }
-    OutlinedButton({ open = true }, modifier.testTag("DurationField-${app.slothandsteady.ui.components.tagOf(label)}").fillMaxWidth().padding(top = 8.dp)) {
-        Text("$label: ${seconds?.let { hms(it.toDouble()).replace(' ', ' ') } ?: emptyText}")
-    }
+    // the one field pattern (D52): label on the outline, the time inside, a clock saying what opens
+    app.slothandsteady.ui.components.PickerField(label, seconds?.let { hms(it.toDouble()) } ?: emptyText.replaceFirstChar { it.uppercase() },
+        app.slothandsteady.R.drawable.ic_clock, { open = true }, modifier.padding(top = 8.dp), placeholder = seconds == null,
+        tag = "DurationField-${app.slothandsteady.ui.components.tagOf(label)}")
     if (open) DurationDialog(label, seconds, distanceM, clearText,
         onDismiss = { open = false }, onConfirm = { onChange(it); open = false })
 }
@@ -65,11 +66,11 @@ fun DurationDialog(title: String, seconds: Int?, distanceM: Double?, clearText: 
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { DurationInput(state, distanceM) },
-        confirmButton = { TextButton({ onConfirm(state.seconds) }, enabled = state.valid) { Text("OK") } },
+        confirmButton = { app.slothandsteady.ui.components.TextAction("OK", { onConfirm(state.seconds) }, enabled = state.valid) },
         dismissButton = {
             Row {
-                clearText?.let { TextButton({ onConfirm(null) }) { Text(it) } }
-                TextButton(onDismiss) { Text("Cancel") }
+                clearText?.let { app.slothandsteady.ui.components.TextAction(it, { onConfirm(null) }) }
+                app.slothandsteady.ui.components.TextAction("Cancel", onDismiss)
             }
         })
 }

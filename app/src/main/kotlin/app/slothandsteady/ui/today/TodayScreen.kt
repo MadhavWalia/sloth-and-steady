@@ -1,5 +1,7 @@
 package app.slothandsteady.ui.today
 
+import app.slothandsteady.ui.theme.bib
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,7 +48,7 @@ import java.time.LocalDate
 import androidx.compose.ui.platform.testTag
 
 @Composable
-fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snackbar: SnackbarHostState, onReviewGoal: () -> Unit = {}) {
+fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snackbar: SnackbarHostState, onOpenGoal: (String) -> Unit = {}) {
     var sheet by remember { mutableStateOf<Day?>(null) }
     val scope = rememberCoroutineScope()
     val day = plan.day(today)
@@ -56,12 +58,9 @@ fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, sna
         TopBar(today)
         NowLane(day, plan, onOpen = { sheet = it },
             onDone = { d -> if (!d.done) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm); model.update { Actions.toggleDone(it, d.date) }; if (d.session.readinessCheck && !d.done) sheet = d },
-            onSkip = { d -> model.update { Actions.setStatus(it, d.date, if (d.skipped) null else Status.SKIPPED) } })
-        plan.standings.forEachIndexed { i, s ->
-            val main = i == 0
-            GoalLane(i + 1, s, week = if (main && week != null) week.days else null, today = today,
-                note = if (main) week?.note else null, onReview = onReviewGoal)
-        }
+            onSkip = { d -> model.update { Actions.setStatus(it, d.date, if (d.skipped) null else Status.SKIPPED) } }, today = today)
+        // each goal: name, track band, one coloured phrase; the lane opens the goal's detail (D50)
+        plan.standings.forEachIndexed { i, s -> GoalLane(i + 1, s, onClick = { onOpenGoal(s.goalId) }) }
         LaneEnd()
         plan.day(today.plusDays(1))?.let { t ->
             Row(Modifier.testTag("TomorrowRow").fillMaxWidth().clickable { sheet = t }.padding(horizontal = 22.dp, vertical = 16.dp)) {
@@ -80,16 +79,22 @@ fun TopBar(today: LocalDate) {
         SlothMark(34.dp)
         Spacer(Modifier.width(10.dp))
         Text("Sloth and Steady", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-        Text(Fmt.weekdayDay.format(today), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(Fmt.date(today, today), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit, onSkip: (Day) -> Unit) {
-    LaneRow("NOW", if (day != null) Modifier.clickable { onOpen(day) } else Modifier, tag = "NowLane") {
+fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit, onSkip: (Day) -> Unit, today: LocalDate = LocalDate.now()) {
+    // today sits on the infield (D51); the NOW label is green, Done stays clay (act now)
+    val x = app.slothandsteady.ui.theme.Sloth.colors
+    LaneRow("NOW", if (day != null) Modifier.clickable { onOpen(day) } else Modifier, tag = "NowLane", gutterColor = x.good, background = x.infield) {
         Column {
             if (day == null) {
-                Text(if (plan.weeks.isEmpty()) "No plan yet" else "Nothing planned today", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(when {
+                    plan.weeks.isEmpty() -> "No plan yet"
+                    plan.goal != null && today.isBefore(plan.goal!!.start) -> "Plan starts ${app.slothandsteady.ui.Fmt.date(plan.goal!!.start, today)}"
+                    else -> "Nothing planned today"
+                }, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
                 return@Column
             }
             val s = day.session
@@ -105,21 +110,21 @@ fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit,
             // font sizes lines break only between whole figures. One Text (not a FlowRow): the lane measures its
             // height intrinsically, and a FlowRow under-reports a wrapped height, which crushed the buttons at 1.3×.
             if (figures.isNotEmpty()) Text(figures.joinToString("   ") { it.replace(' ', '\u00A0') }, Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                style = MaterialTheme.typography.titleLarge.bib(), color = MaterialTheme.colorScheme.onSurface)
             // efforts without a pace figure ("Hard uphill effort") say so in words
             plan.paceFor(s).takeIf { it.isNotEmpty() && plan.paceShort(s).isEmpty() }?.let {
-                Text(it, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(it, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = x.infieldMuted)
             }
             // an optional session on a break day says whose break it is (lld/06: "On break · Tokyo", optional easy run)
             day.brk?.takeIf { s.type != SessionType.BREAK }?.let {
                 Text("On break · ${it.name}", Modifier.testTag("BreakLine").padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    color = x.infieldMuted)
             }
             if (s.detail.isNotEmpty() && s.type in setOf(SessionType.REST, SessionType.BREAK)) {
-                Text(s.detail, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(s.detail, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = x.infieldMuted)
             }
             if (s.actionable) {
-                Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                app.slothandsteady.ui.components.ButtonRow(Modifier.padding(top = 16.dp)) {
                     when {
                         day.done -> { PillButton("Done", { onDone(day) }, Modifier.weight(1f), done = true); PillButton("Undo", { onDone(day) }, filled = false) }
                         day.skipped -> { PillButton("Skipped", { onSkip(day) }, Modifier.weight(1f), filled = false, tag = "SkipButton"); PillButton("Undo", { onSkip(day) }, filled = false) }

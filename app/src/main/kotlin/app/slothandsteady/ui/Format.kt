@@ -4,12 +4,23 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+/** One date style everywhere (D52): "Sun 21 Mar", the year only when it isn't this year; ranges "18–24 Jan"; times "06:00". */
 object Fmt {
-    val dayMonth: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-    val weekdayDay: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-    val fullDay: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
-    val dayYear: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+    private val dm: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+    private val edm: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
+    private val d: DateTimeFormatter = DateTimeFormatter.ofPattern("d", Locale.ENGLISH)
     val weekday: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 
-    fun range(a: LocalDate, b: LocalDate): String = "${dayMonth.format(a)} – ${dayMonth.format(b)}"
+    /** "Sun 21 Mar", or "Sun 5 Apr 2027" when [date] isn't in [today]'s year. */
+    fun date(date: LocalDate, today: LocalDate = LocalDate.now()): String = edm.format(date) + if (date.year != today.year) " ${date.year}" else ""
+
+    /** "21 Mar" without the weekday, for tight spots; same year rule. */
+    fun short(date: LocalDate, today: LocalDate = LocalDate.now()): String = dm.format(date) + if (date.year != today.year) " ${date.year}" else ""
+
+    /** "18–24 Jan", "28 Jan – 3 Feb", or with years when the range crosses into another year. */
+    fun range(a: LocalDate, b: LocalDate, today: LocalDate = LocalDate.now()): String = when {
+        a.year != b.year -> "${dm.format(a)} ${a.year} – ${dm.format(b)} ${b.year}"
+        a.month == b.month -> "${d.format(a)}–${dm.format(b)}" + if (b.year != today.year) " ${b.year}" else ""
+        else -> "${dm.format(a)} – ${dm.format(b)}" + if (b.year != today.year) " ${b.year}" else ""
+    }
 }

@@ -45,6 +45,7 @@ import app.slothandsteady.ui.forms.TrainingForm
 import java.time.LocalDate
 import androidx.compose.ui.platform.testTag
 import app.slothandsteady.ui.components.tagOf
+import androidx.compose.foundation.background
 
 private enum class Step { WELCOME, KIND, GOAL, DAYS, SIDE, SIDE_GOAL, FINISH }
 
@@ -66,23 +67,24 @@ fun SetupFlow(model: AppModel, today: LocalDate) {
         Column(Modifier.testTag("SetupFlow-${tagOf(step.name)}").fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             when (step) {
                 Step.WELCOME -> Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(32.dp))
-                    SlothMark(200.dp, full = true, description = "A sloth hanging from a lane line")
+                    Spacer(Modifier.height(16.dp))
+                    // the sloth hangs over the infield: the first screen sets the look (D51)
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().background(app.slothandsteady.ui.theme.Sloth.colors.infield,
+                        androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).padding(vertical = 28.dp), contentAlignment = Alignment.Center) {
+                        SlothMark(200.dp, full = true, description = "A sloth hanging from a lane line")
+                    }
                     Text("Sloth and Steady", Modifier.padding(top = 24.dp).semantics { heading() }, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
                     Text("A plan for your running goal that adjusts when life gets in the way.", Modifier.padding(top = 8.dp),
                         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    PillButton("Set up my goal", { step = Step.KIND }, Modifier.fillMaxWidth().padding(top = 32.dp))
+                    PillButton("Get started", { step = Step.KIND }, Modifier.fillMaxWidth().padding(top = 32.dp))
                 }
                 Step.KIND -> {
                     Header("What's your main goal?", "It drives your plan. You can add side goals next.")
-                    GoalKind.entries.forEachIndexed { i, k ->
-                        LaneRow("${i + 1}", Modifier.clickable { kind = k; step = Step.GOAL }, tag = "GoalKind-${k.name}") {
-                            Column {
-                                Text(k.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                                Text(k.blurb, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+                    // choices are plain rows: lane numerals belong to goals only (D52)
+                    GoalKind.entries.forEach { k ->
+                        app.slothandsteady.ui.components.SettingRow(k.title, sub = k.blurb, onClick = { kind = k; step = Step.GOAL },
+                            modifier = Modifier.testTag("GoalKind-${k.name}"))
                     }
                     LaneEnd()
                 }
@@ -101,13 +103,9 @@ fun SetupFlow(model: AppModel, today: LocalDate) {
                 }
                 Step.SIDE -> {
                     Header("Track a side goal?", "Side goals run in their own lane alongside your plan.")
-                    listOf(GoalKind.VOLUME, GoalKind.CONSISTENCY).forEachIndexed { i, k ->
-                        LaneRow("${i + 2}", Modifier.clickable { sideKind = k; step = Step.SIDE_GOAL }, tag = "SideKind-${k.name}") {
-                            Column {
-                                Text(k.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                                Text(k.blurb, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+                    listOf(GoalKind.VOLUME, GoalKind.CONSISTENCY).forEach { k ->
+                        app.slothandsteady.ui.components.SettingRow(k.title, sub = k.blurb, onClick = { sideKind = k; step = Step.SIDE_GOAL },
+                            modifier = Modifier.testTag("SideKind-${k.name}"))
                     }
                     LaneEnd()
                     PillButton(if (side == null) "Not now" else "Continue", { step = Step.FINISH }, Modifier.fillMaxWidth().padding(22.dp), filled = false)
@@ -126,7 +124,7 @@ fun SetupFlow(model: AppModel, today: LocalDate) {
                         Modifier.padding(horizontal = 22.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
                     if (Build.VERSION.SDK_INT >= 33) PillButton("Allow reminders", { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         Modifier.fillMaxWidth().padding(horizontal = 22.dp), filled = false)
-                    PillButton("Go to today", {
+                    PillButton("Start", {
                         val m = main ?: return@PillButton
                         model.update { State(goals = listOfNotNull(m, side), training = training) }
                     }, Modifier.fillMaxWidth().padding(22.dp))
@@ -142,9 +140,4 @@ private fun formClass(k: GoalKind) = when (k) {
 }
 
 @Composable
-private fun Header(title: String, sub: String?) {
-    Column(Modifier.padding(horizontal = 22.dp, vertical = 16.dp)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-        sub?.let { Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
-}
+private fun Header(title: String, sub: String?) = app.slothandsteady.ui.components.ScreenTitle(title, sub = sub)

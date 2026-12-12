@@ -74,6 +74,12 @@ private object W {
     val ok = ColorProvider(Color(0xFF2F6B3F), Color(0xFF8FD19E))
     val futureBg = ColorProvider(Color(0xFFF1EFEA), Color(0xFF26272A))
     val futureText = ColorProvider(Color(0xFF6E6D68), Color(0xFFA19C94))
+    // D51: the track band, its lane lines, "going well" green and at-risk amber
+    val track = ColorProvider(Color(0xFFDD9077), Color(0xFF7E3E30))
+    val trackLine = ColorProvider(Color(0xFFFFFFFF), Color(0xFFC98B78))
+    val good = ColorProvider(Color(0xFF2F6B3F), Color(0xFF8FD19E))
+    val amber = ColorProvider(Color(0xFF8A5A12), Color(0xFFE3A740))
+    val infieldMuted = ColorProvider(Color(0xFF55695A), Color(0xFFA3BBA8))
 }
 
 private val condensed = FontFamily("sans-serif-condensed")
@@ -120,7 +126,9 @@ class SkipAction : ActionCallback {
 private fun WidgetContent(plan: Plan, today: LocalDate) {
     val size = LocalSize.current
     val day = plan.day(today)
-    Column(GlanceModifier.fillMaxSize().background(ImageProvider(app.slothandsteady.R.drawable.widget_bg)).cornerRadius(8.dp).clickable(actionStartActivity<MainActivity>())) {
+    // the outer corner follows the launcher's widget radius (Android guidance, D52); widget_bg matches it before Android 12
+    Column(GlanceModifier.fillMaxSize().background(ImageProvider(app.slothandsteady.R.drawable.widget_bg)).cornerRadius(android.R.dimen.system_app_widget_background_radius)
+        .clickable(actionStartActivity<MainActivity>())) {
         when {
             plan.weeks.isEmpty() -> Message("Set up your first goal")
             day == null && today.isAfter(plan.weeks.last().monday) -> Message("Goal day passed. Set the next one.")
@@ -143,10 +151,14 @@ private fun Message(text: String) {
  * sibling's height, so the vertical gutter line of the app is left out here (lld/07-widget.md).
  */
 @Composable
-private fun Lane(gutter: String, big: Boolean = false, content: @Composable () -> Unit) {
-    Row(GlanceModifier.fillMaxWidth().background(ImageProvider(app.slothandsteady.R.drawable.widget_lane_gutter))) {
+private fun Lane(gutter: String, big: Boolean = false, now: Boolean = false, fill: Boolean = false, nowBg: Int = app.slothandsteady.R.drawable.widget_now_lane,
+                 content: @Composable () -> Unit) {
+    // NOW sits on the infield with a green label; goal lanes carry the clay wash behind their numeral (D51)
+    // fill: the today panel takes the whole height of a small or medium widget, so the infield isn't cut short
+    Row((if (fill) GlanceModifier.fillMaxSize() else GlanceModifier.fillMaxWidth()).background(ImageProvider(if (now) nowBg else app.slothandsteady.R.drawable.widget_lane_gutter))) {
         Box(GlanceModifier.width(34.dp).padding(top = if (big) 8.dp else 12.dp), contentAlignment = Alignment.TopCenter) {
-            Text(gutter, style = TextStyle(color = W.clay, fontSize = if (big) 20.sp else 11.sp, fontWeight = FontWeight.Bold, fontFamily = condensed))
+            if (big) Image(ImageProvider(numeralBitmap(LocalContext.current, gutter)), gutter, GlanceModifier.width(22.dp).height(26.dp), colorFilter = ColorFilter.tint(W.clay))
+            else Text(gutter, style = TextStyle(color = if (now) W.good else W.clay, fontSize = 11.sp, fontWeight = FontWeight.Bold, fontFamily = condensed))
         }
         Box(GlanceModifier.defaultWeight().padding(start = 12.dp, end = 14.dp, top = if (big) 4.dp else 10.dp, bottom = if (big) 4.dp else 10.dp)) { content() }
     }
@@ -157,21 +169,27 @@ private fun HLine() = Box(GlanceModifier.fillMaxWidth().height(2.dp).background(
 
 @Composable
 private fun Now(plan: Plan, day: Day?, today: LocalDate, small: Boolean, showSkip: Boolean = false, compact: Boolean = small) {
-    Lane("NOW") {
+    Lane("NOW", now = true, fill = compact, nowBg = when {
+        small -> app.slothandsteady.R.drawable.widget_now_small
+        compact -> app.slothandsteady.R.drawable.widget_now_medium
+        else -> app.slothandsteady.R.drawable.widget_now_lane
+    }) {
         Column {
             val s = day?.session
             Text(s?.title ?: "Nothing planned", maxLines = 2, style = TextStyle(color = W.ink, fontSize = if (compact) 17.sp else 20.sp, fontWeight = FontWeight.Bold, fontFamily = condensed))
             if (s != null && s.isRun) {
                 val pace = plan.paceFor(s).split(" ").firstOrNull { it.contains(':') }      // "5:12" or "6:24–7:02"
                 // compact sizes show the distance; the pace range needs the larger widget's width
-                Text(listOfNotNull(pace?.takeIf { !compact }?.let { "$it\u00A0/km" }, if (s.km > 0) "${kmText(s.km)}\u00A0km" else null, if (s.minutes > 0) "${s.minutes}\u00A0min" else null).joinToString("   "),   // spaced like the app, no dots
-                    maxLines = 1, style = TextStyle(color = W.muted, fontSize = 13.sp))
+                // a logged distance replaces the planned one, so Done itself stays one word (D52)
+                val km = day?.entry?.km?.takeIf { day.done }?.let { "${kmText(it)}\u00A0km logged" } ?: if (s.km > 0) "${kmText(s.km)}\u00A0km" else null
+                Text(listOfNotNull(pace?.takeIf { !compact }?.let { "$it\u00A0/km" }, km, if (s.minutes > 0 && !day.done) "${s.minutes}\u00A0min" else null).joinToString("   "),   // spaced like the app, no dots
+                    maxLines = 1, style = TextStyle(color = W.infieldMuted, fontSize = 13.sp))
             }
             if (day != null && day.session.actionable) {
                 Spacer(GlanceModifier.height(8.dp))
                 Row(GlanceModifier.fillMaxWidth()) {
                     val params = actionParametersOf(TodayWidget.dateKey to day.date.toString())
-                    WButton(if (day.done) "Done" + (day.entry?.km?.let { " · ${kmText(it)}\u00A0km" } ?: "") else if (day.skipped) "Skipped" else "Done", done = day.done, filled = !day.skipped,
+                    WButton(if (day.skipped) "Skipped" else "Done", done = day.done, filled = !day.skipped,
                         modifier = GlanceModifier.defaultWeight(), action = { actionRunCallback<ToggleDoneAction>(params) })
                     if (showSkip) {
                         Spacer(GlanceModifier.width(8.dp))
@@ -186,10 +204,12 @@ private fun Now(plan: Plan, day: Day?, today: LocalDate, small: Boolean, showSki
 
 @Composable
 private fun WButton(text: String, filled: Boolean, modifier: GlanceModifier, done: Boolean = false, action: () -> androidx.glance.action.Action) {
-    val bg = when { done -> W.okBg; filled -> W.clay; else -> W.futureBg }
     val fg = when { done -> W.ok; filled -> W.onClay; else -> W.ink }
-    // 48 dp: the Material touch-target minimum
-    Box(modifier.height(48.dp).background(bg).cornerRadius(6.dp).clickable(action()), contentAlignment = Alignment.Center) {
+    // 48 dp pills like the app (D52): filled clay, green when done, or outlined ink
+    val pill = when { done -> app.slothandsteady.R.drawable.widget_pill_done; filled -> app.slothandsteady.R.drawable.widget_pill_clay
+        else -> app.slothandsteady.R.drawable.widget_pill_outline }
+    val shape = modifier.height(48.dp).background(ImageProvider(pill))
+    Box(shape.clickable(action()), contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (done) { Image(ImageProvider(app.slothandsteady.R.drawable.ic_check), null, GlanceModifier.width(16.dp).height(16.dp), colorFilter = ColorFilter.tint(fg)); Spacer(GlanceModifier.width(4.dp)) }
             Text(text, maxLines = 1, style = TextStyle(color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold))
@@ -206,9 +226,8 @@ private fun Medium(plan: Plan, day: Day?, today: LocalDate) {
                 // the full goal name on its own lines (target included)
                 Text(st.name, maxLines = 2, style = TextStyle(color = W.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium))
                 Rail(st, 1, LocalSize.current.width * 0.46f - 18.dp)
-                // the phrase matters most at a glance; the figure lives on Today and the large widget
-                Text(st.phrase, maxLines = 1, style = TextStyle(color = W.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold))
-                plan.weekOf(today)?.let { Chips(it.days, today) }
+                // the phrase matters most at a glance: two lines here, so "at risk" is never the part that's cut off
+                Phrase(st, lines = 2)
             }
         }
     }
@@ -227,12 +246,9 @@ private fun Large(plan: Plan, day: Day?, today: LocalDate) {
             HLine()
             Lane("${i + 1}", big = true) {
                 Column {
-                    Row(GlanceModifier.fillMaxWidth()) {
-                        Text(st.name, GlanceModifier.defaultWeight(), maxLines = 1, style = TextStyle(color = W.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium))
-                        Text(st.figure, style = TextStyle(color = W.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = condensed))
-                    }
+                    Text(st.name, maxLines = 1, style = TextStyle(color = W.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium))
                     Rail(st, i + 1, LocalSize.current.width - 64.dp)
-                    Text(st.phrase, style = TextStyle(color = W.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold))   // context lives on Today
+                    Phrase(st)
                 }
             }
         }
@@ -243,48 +259,51 @@ private fun Large(plan: Plan, day: Day?, today: LocalDate) {
     }
 }
 
+/** The goal's one signal, coloured like the app (D51): green going well, ink behind, amber with a symbol at risk. */
 @Composable
-private fun Chips(days: List<Day>, today: LocalDate) {
-    Row(GlanceModifier.fillMaxWidth().padding(top = 6.dp)) {
-        days.forEachIndexed { i, d ->
-            val (bg, fg) = when {
-                d.date == today -> W.clay to W.onClay
-                d.done || (d.date.isBefore(today) && d.session.isRun && !d.skipped && d.brk == null) -> W.okBg to W.ok
-                else -> W.futureBg to W.futureText
-            }
-            Box(GlanceModifier.defaultWeight().height(20.dp).padding(horizontal = 1.dp)) {
-                val chip = if (d.skipped) GlanceModifier.fillMaxSize().background(ImageProvider(app.slothandsteady.R.drawable.widget_chip_missed))
-                    else GlanceModifier.fillMaxSize().background(bg).cornerRadius(2.dp)
-                Box(chip, contentAlignment = Alignment.Center) {
-                    Text("MTWTFSS"[i].toString(), style = TextStyle(color = if (d.skipped) W.futureText else fg, fontSize = 10.sp, fontWeight = FontWeight.Bold))
-                }
-            }
-        }
+private fun Phrase(st: Standing, lines: Int = 1) {
+    val color = when {
+        st.atRisk != null -> W.amber
+        !st.started -> W.ink
+        st.reached || st.trend != app.slothandsteady.engine.Trend.BEHIND -> W.good
+        else -> W.ink
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (st.atRisk != null) { Image(ImageProvider(app.slothandsteady.R.drawable.ic_warning), null, GlanceModifier.width(12.dp).height(12.dp), colorFilter = ColorFilter.tint(color)); Spacer(GlanceModifier.width(4.dp)) }
+        Text(st.phrase + if (st.atRisk != null) " · at\u00A0risk" else "", maxLines = lines, style = TextStyle(color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold))
     }
 }
 
 /**
- * The stagger rail, as two tinted bitmaps (Glance has no canvas): the rail line in the
- * outline colour, then the tick and numbered marker in ink with the numeral knocked out.
+ * The stagger rail on its track band (D51), as tinted bitmap layers (Glance has no canvas, and tinting keeps day and
+ * night colours with the launcher): the band, its white lane lines, the ink tick and marker, the numeral.
  */
 @Composable
 private fun Rail(st: Standing, number: Int, width: androidx.compose.ui.unit.Dp) {
     val ctx = LocalContext.current
     val d = ctx.resources.displayMetrics.density
     val wPx = (width.value.coerceAtLeast(80f) * d).toInt()
-    val hPx = (20 * d).toInt()
-    Box(GlanceModifier.fillMaxWidth().height(20.dp).padding(vertical = 0.dp)) {
-        Image(ImageProvider(railLine(wPx, hPx, d)), "Lane $number: ${st.phrase}", GlanceModifier.fillMaxWidth().height(20.dp), colorFilter = ColorFilter.tint(W.rail))
-        // rail numerals in the app's Barlow, so the widget's lanes read like the app's
-        val barlow = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, app.slothandsteady.R.font.barlow_semi_condensed_extrabold) }.getOrNull()
-        Image(ImageProvider(railMarker(wPx, hPx, d, st.rail.toFloat())), null, GlanceModifier.fillMaxWidth().height(20.dp), colorFilter = ColorFilter.tint(W.ink))
-        // the numeral is its own layer in the ground colour, so the rail line can't show through it
-        Image(ImageProvider(railNumeral(wPx, hPx, d, st.rail.toFloat(), number, barlow)), null, GlanceModifier.fillMaxWidth().height(20.dp), colorFilter = ColorFilter.tint(W.bg))
+    val hPx = (22 * d).toInt()
+    val full = GlanceModifier.fillMaxWidth().height(22.dp)
+    Box(full) {
+        Image(ImageProvider(band(wPx, hPx, d)), "Lane $number: ${st.phrase}", full, colorFilter = ColorFilter.tint(W.track))
+        Image(ImageProvider(bandLines(wPx, hPx, d)), null, full, colorFilter = ColorFilter.tint(W.trackLine))
+        Image(ImageProvider(railMarker(wPx, hPx, d, st.rail.toFloat())), null, full, colorFilter = ColorFilter.tint(W.ink))
+        // the numeral is its own layer in the ground colour, in the app's italic bib numerals
+        Image(ImageProvider(railNumeral(ctx, wPx, hPx, d, st.rail.toFloat(), number)), null, full, colorFilter = ColorFilter.tint(W.bg))
     }
 }
 
-private fun railLine(w: Int, h: Int, d: Float): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
-    Canvas(b).drawRect(0f, h / 2f - d, w.toFloat(), h / 2f + d, Paint().apply { color = android.graphics.Color.WHITE })
+private fun paint() = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+
+private fun band(w: Int, h: Int, d: Float): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
+    Canvas(b).drawRoundRect(0f, h / 2f - 5 * d, w.toFloat(), h / 2f + 5 * d, 5 * d, 5 * d, paint())
+}
+
+private fun bandLines(w: Int, h: Int, d: Float): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
+    val c = Canvas(b); val p = paint()
+    c.drawRect(5 * d, h / 2f - 3.5f * d, w - 5 * d, h / 2f - 2.25f * d, p)
+    c.drawRect(5 * d, h / 2f + 2.25f * d, w - 5 * d, h / 2f + 3.5f * d, p)
 }
 
 private fun markerX(w: Int, d: Float, rail: Float): Float {
@@ -293,17 +312,26 @@ private fun markerX(w: Int, d: Float, rail: Float): Float {
 }
 
 private fun railMarker(w: Int, h: Int, d: Float, rail: Float): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
-    val c = Canvas(b)
-    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+    val c = Canvas(b); val p = paint()
     val cx = w / 2f
-    c.drawRect(cx - 1.5f * d, h / 2f - 8 * d, cx + 1.5f * d, h / 2f + 8 * d, p)
+    c.drawRect(cx - 1.5f * d, h / 2f - 9 * d, cx + 1.5f * d, h / 2f + 9 * d, p)
     c.drawCircle(markerX(w, d, rail), h / 2f, 9 * d, p)
 }
 
-private fun railNumeral(w: Int, h: Int, d: Float, rail: Float, number: Int, barlow: Typeface?): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
-    val t = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.WHITE; textSize = 12 * d; textAlign = Paint.Align.CENTER
-        typeface = barlow ?: Typeface.create("sans-serif-condensed", Typeface.BOLD)
-    }
+private fun bib(ctx: Context): Typeface = runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, app.slothandsteady.R.font.barlow_semi_condensed_extrabold_italic) }
+    .getOrNull() ?: Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
+
+private fun railNumeral(ctx: Context, w: Int, h: Int, d: Float, rail: Float, number: Int): Bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
+    val t = paint().apply { textSize = 12 * d; textAlign = Paint.Align.CENTER; typeface = bib(ctx) }
     Canvas(b).drawText("$number", markerX(w, d, rail), h / 2f + 4 * d, t)
+}
+
+/** A lane numeral in the bib italics, as a bitmap tinted clay (Glance can't load the bundled font). */
+private fun numeralBitmap(ctx: Context, text: String): Bitmap {
+    val d = ctx.resources.displayMetrics.density
+    val w = (22 * d).toInt(); val h = (26 * d).toInt()
+    return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
+        val t = paint().apply { textSize = 22 * d; textAlign = Paint.Align.CENTER; typeface = bib(ctx) }
+        Canvas(b).drawText(text, w / 2f, h - 5 * d, t)
+    }
 }

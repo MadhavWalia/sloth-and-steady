@@ -97,7 +97,7 @@ fun HealthConnectSection(model: AppModel, state: State) {
     SwitchRow("Import runs", state.settings.healthConnect, { on ->
         if (on) launcher.launch(HealthSync.PERMISSIONS) else model.update { Actions.setSettings(it, it.settings.copy(healthConnect = false)) }
     }, sub = "From Garmin, Whoop, Strava and other apps that write to Health Connect. Read only.")
-    if (state.settings.healthConnect) TextButton({ scope.launch { message = "Imported ${HealthSync.sync(ctx, model)} new runs." } }) { Text("Sync now") }
+    if (state.settings.healthConnect) app.slothandsteady.ui.components.TextAction("Sync now", { scope.launch { message = "Imported ${HealthSync.sync(ctx, model)} new runs." } })
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
@@ -113,7 +113,7 @@ class HealthRationaleActivity : ComponentActivity() {
                         Text("It reads your running sessions and their distance to fill in your training log, so runs from your watch count without typing them in. " +
                             "It never writes to Health Connect. The data stays on this phone and is not sent anywhere.",
                             Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-                        TextButton({ finish() }, Modifier.padding(top = 16.dp)) { Text("Close") }
+                        app.slothandsteady.ui.components.PillButton("Close", { finish() }, Modifier.padding(top = 16.dp), filled = false)
                     }
                 }
             }

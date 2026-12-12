@@ -38,8 +38,12 @@ import app.slothandsteady.fixtures.Fixture
 import app.slothandsteady.fixtures.Fixtures
 import app.slothandsteady.ui.components.AdjustmentLine
 import app.slothandsteady.ui.components.AtRiskFlag
-import app.slothandsteady.ui.components.DayChips
 import app.slothandsteady.ui.components.GoalLane
+import app.slothandsteady.ui.components.AddRow
+import app.slothandsteady.ui.components.SettingRow
+import app.slothandsteady.ui.components.ScreenTitle
+import app.slothandsteady.ui.components.TextAction
+import app.slothandsteady.ui.components.ButtonRow
 import app.slothandsteady.ui.components.HistoryLine
 import app.slothandsteady.ui.components.LaneEnd
 import app.slothandsteady.ui.components.PillButton
@@ -96,16 +100,14 @@ class ComponentSheetsTest {
     @Composable private fun GoalLanes() {
         val m = plan(mid); val r = plan(risk); val e = plan(edge)
         val before = plan(fresh, today = fresh.state.main!!.start.minusDays(2))
-        val week = m.weekOf(mid.today)!!
-        Caption("on schedule (fresh plan)"); GoalLane(1, plan(fresh).standings[0], today = fresh.today)
-        Caption("not started yet"); GoalLane(1, before.standings[0], today = fresh.today)
-        Caption("behind, with this week's chips and a note"); GoalLane(1, m.standings[0], week = week.days, today = mid.today, note = week.note)
-        Caption("ahead (distance)"); GoalLane(2, m.standings[1], today = mid.today)
-        Caption("behind (habit)"); GoalLane(3, m.standings[2], today = mid.today)
-        Caption("at risk, with review"); GoalLane(1, r.standings[0], today = risk.today, onReview = {})
-        Caption("at risk (distance)"); GoalLane(2, r.standings[1], today = risk.today, onReview = {})
-        Caption("goal reached"); GoalLane(2, m.standings[1].copy(figure = "1,000 km", phrase = "Goal reached", context = "Target reached", rail = 0.0, reached = true), today = mid.today)
-        Caption("longest names"); GoalLane(1, e.standings[0], today = edge.today); GoalLane(2, e.standings[1], today = edge.today)
+        Caption("on schedule (fresh plan): green phrase"); GoalLane(1, plan(fresh).standings[0], onClick = {})
+        Caption("not started yet: ink"); GoalLane(1, before.standings[0], onClick = {})
+        Caption("behind: ink, never red"); GoalLane(1, m.standings[0], onClick = {})
+        Caption("ahead (distance): green"); GoalLane(2, m.standings[1], onClick = {})
+        Caption("behind (habit)"); GoalLane(3, m.standings[2], onClick = {})
+        Caption("at risk: amber with a symbol"); GoalLane(1, r.standings[0], onClick = {}); GoalLane(2, r.standings[1], onClick = {})
+        Caption("goal reached"); GoalLane(2, m.standings[1].copy(phrase = "Goal reached", rail = 0.0, reached = true), onClick = {})
+        Caption("longest names: one line, full name in the detail"); GoalLane(1, e.standings[0], onClick = {}); GoalLane(2, e.standings[1], onClick = {})
         LaneEnd()
     }
 
@@ -137,22 +139,6 @@ class ComponentSheetsTest {
     @Test fun nowLaneDark() = sheet("NowLane_states", true) { NowLanes() }
     @Test fun nowLaneLarge() = sheet("NowLane_states", true, Font.F130) { NowLanes() }
 
-    // ---------- DayChips ----------
-
-    @Composable private fun Chips() {
-        @Composable fun row(label: String, p: Plan, today: LocalDate) {
-            Caption(label); DayChips(p.weekOf(today)!!.days, today, Modifier.padding(horizontal = 16.dp))
-        }
-        row("done, missed, today, upcoming (mid plan)", plan(mid), mid.today)
-        row("break days, some optional runs done (New Year)", plan(edge), edge.today)
-        row("mid-break (Tokyo)", plan(brk), brk.today)
-        row("first week, nothing logged", plan(fresh), fresh.today)
-        row("at risk fixture, this week", plan(risk), risk.today)
-    }
-
-    @Test fun dayChipsLight() = sheet("DayChips_states", false) { Chips() }
-    @Test fun dayChipsDark() = sheet("DayChips_states", true) { Chips() }
-
     // ---------- StaggerRail ----------
 
     @Composable private fun Rails() {
@@ -167,14 +153,17 @@ class ComponentSheetsTest {
     // ---------- Buttons ----------
 
     @Composable private fun Buttons() {
-        Caption("to do: Done and Skip")
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { PillButton("Done", {}, Modifier.weight(1f)); PillButton("Skip", {}, filled = false) }
-        Caption("done: Done and Undo")
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { PillButton("Done", {}, Modifier.weight(1f), done = true); PillButton("Undo", {}, filled = false) }
-        Caption("skipped: Skipped and Undo")
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { PillButton("Skipped", {}, Modifier.weight(1f), filled = false); PillButton("Undo", {}, filled = false) }
-        Caption("secondary, full width, 48 dp")
-        PillButton("Add a break", {}, Modifier.fillMaxWidth().padding(horizontal = 16.dp), filled = false, height = 48.dp)
+        Caption("filled (act now) + outlined (its pair): to do")
+        ButtonRow(Modifier.padding(horizontal = 16.dp)) { PillButton("Done", {}, Modifier.weight(1f)); PillButton("Skip", {}, filled = false) }
+        Caption("done: green with a drawn check, and Undo")
+        ButtonRow(Modifier.padding(horizontal = 16.dp)) { PillButton("Done", {}, Modifier.weight(1f), done = true); PillButton("Undo", {}, filled = false) }
+        Caption("skipped")
+        ButtonRow(Modifier.padding(horizontal = 16.dp)) { PillButton("Skipped", {}, Modifier.weight(1f), filled = false); PillButton("Undo", {}, filled = false) }
+        Caption("form: Cancel + Save")
+        ButtonRow(Modifier.padding(horizontal = 16.dp)) { PillButton("Cancel", {}, filled = false); PillButton("Save", {}, Modifier.weight(1f)) }
+        Caption("text actions: quieter, a verb and at most one word")
+        Row(Modifier.padding(horizontal = 8.dp)) { TextAction("Log run", {}); TextAction("Move", {}); TextAction("Readiness check", {}) }
+        Row(Modifier.padding(horizontal = 8.dp)) { TextAction("Revise target", {}, color = app.slothandsteady.ui.theme.Sloth.colors.atRisk, chevron = true); TextAction("This week", {}) }
     }
 
     @Test fun buttonsLight() = sheet("PillButton_states", false) { Buttons() }
@@ -184,9 +173,9 @@ class ComponentSheetsTest {
 
     @Composable private fun Flags() {
         val r = plan(risk)
-        Caption("at risk, with a review button"); Box(Modifier.padding(horizontal = 16.dp)) { AtRiskFlag(r.standings[0].atRisk!!, onReview = {}) }
-        Caption("at risk, suggestion as text"); Box(Modifier.padding(horizontal = 16.dp)) { AtRiskFlag(r.standings[1].atRisk!!, onReview = null) }
-        Caption("message only"); Box(Modifier.padding(horizontal = 16.dp)) { AtRiskFlag(AtRisk("Race day is in 9 days; the plan has no room to build.", null), onReview = null) }
+        Caption("race at risk: message, suggestion, one action"); Box(Modifier.padding(horizontal = 16.dp)) { AtRiskFlag(r.standings[0].atRisk!!, onAction = {}) }
+        Caption("distance at risk"); Box(Modifier.padding(horizontal = 16.dp)) { AtRiskFlag(r.standings[1].atRisk!!, onAction = {}) }
+        Caption("message only"); Box(Modifier.padding(horizontal = 16.dp)) { AtRiskFlag(AtRisk("Three readiness checks in a row didn't pass. Progress is paused.", null), onAction = null) }
         Caption("adjustment lines")
         Column(Modifier.padding(horizontal = 16.dp)) {
             listOf(plan(mid).weekOf(mid.today)?.note, plan(edge).weekOf(edge.today)?.note,
@@ -210,6 +199,31 @@ class ComponentSheetsTest {
 
     @Test fun chartsLight() = sheet("StaggerChart_states", false) { Charts() }
     @Test fun chartsDark() = sheet("StaggerChart_states", true) { Charts() }
+
+    // ---------- Kit: titles, fields, rows, chips (D52) ----------
+
+    @Composable private fun Kit() {
+        ScreenTitle("Goals")
+        Caption("section title")
+        Box(Modifier.padding(horizontal = 16.dp)) { app.slothandsteady.ui.components.SectionTitle("Your fitness now") }
+        Caption("fields: one pattern (label on the outline, icon for what opens)")
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            app.slothandsteady.ui.forms.DateField("Race day", LocalDate.of(2027, 4, 5), {})
+            app.slothandsteady.ui.forms.DurationField("Target time", null, {}, emptyText = "just finish")
+            app.slothandsteady.ui.forms.NumberField("Usual km a week", "20", {}, Modifier.padding(top = 8.dp))
+        }
+        Caption("chips: selected is green with a check")
+        Box(Modifier.padding(horizontal = 16.dp)) { app.slothandsteady.ui.forms.Chips(listOf("5K", "10K", "Half"), "5K", { it }) {} }
+        Caption("switch row")
+        Box(Modifier.padding(horizontal = 16.dp)) { app.slothandsteady.ui.forms.SwitchRow("Strength sessions", true, {}, "Two short sessions a week") }
+        Caption("rows: setting with value, add row")
+        SettingRow("Morning reminder", "06:00", sub = "Today's session", onClick = {})
+        AddRow("Add goal", {})
+        LaneEnd()
+    }
+
+    @Test fun kitLight() = sheet("Kit_states", false) { Kit() }
+    @Test fun kitDark() = sheet("Kit_states", true) { Kit() }
 
     // ---------- Race-time picker ----------
 

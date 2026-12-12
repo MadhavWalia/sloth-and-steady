@@ -40,6 +40,8 @@ data class Standing(
     val reached: Boolean = false,
     /** At most three rows for the goal detail, each with one rounded value (D50). */
     val facts: List<Fact> = emptyList(),
+    /** False before the goal's start date: the phrase then says when it starts, in neutral ink. */
+    val started: Boolean = true,
 )
 
 object Standings {
@@ -99,7 +101,7 @@ object Standings {
         is ConsistencyGoal -> consistency(goal, state, plan, today)
     }.let { s ->
         // Before its start date a goal can't be ahead, behind or at risk: say when it starts, marker centred.
-        if (today.isBefore(goal.start)) s.copy(phrase = startsText(goal.start), rail = 0.0, trend = Trend.ON, atRisk = null, history = emptyList()) else s
+        if (today.isBefore(goal.start)) s.copy(phrase = startsText(goal.start), rail = 0.0, trend = Trend.ON, atRisk = null, history = emptyList(), started = false) else s
     }
 
     // ---------- race ----------
@@ -142,7 +144,7 @@ object Standings {
             }
         }
         val facts = buildList {
-            if (!raceDone) add(Fact("Predicted finish", predictedText(predicted),
+            if (!raceDone) add(Fact("If you raced today", predictedText(predicted),
                 goal.targetSec?.let { targetGapText(predicted, it) } ?: "just finish"))
             add(Fact("Race day", dayText(goal.raceDate, today), if (raceDone) null else awayText(goal.raceDate, today)))
             if (!today.isBefore(goal.start) && !raceDone) add(Fact("Plan", "Week $c\u00A0of ${plan.weeks.size}", if (inTaper) "taper" else null))
