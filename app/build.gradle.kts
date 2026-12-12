@@ -26,8 +26,11 @@ android {
         applicationId = "app.slothandsteady"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI's release job sets SAS_BUILD_NUMBER (the run number), so every published build is newer than the
+        // last and Obtainium sees it as an update (D57). Local and test builds stay 1 / 0.1.0.
+        val build = System.getenv("SAS_BUILD_NUMBER")?.toIntOrNull()
+        versionCode = build ?: 1
+        versionName = if (build != null) "0.1.$build" else "0.1.0"
     }
 
     signingConfigs {

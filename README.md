@@ -20,7 +20,7 @@ Your data stays on your phone. Nothing is sent anywhere.
 
 ## Install
 
-1. On your phone, open the project's **Releases** page and download `SlothAndSteady.apk`.
+1. On your phone, open the project's **Releases** page and download `SlothAndSteady.apk` from the newest release.
 2. Open it. Android asks to allow installing apps from your browser or files app the first time; allow it.
 3. Open **Sloth and Steady** and set up your goal.
 
@@ -28,7 +28,7 @@ To add the widget: long-press the home screen → **Widgets** → **Sloth and St
 
 ## Update
 
-Install the new APK over the old one. Your goals, log and breaks stay. Every release is signed with the same key, so updates install in place. If Android ever says the app "conflicts with an existing package", don't uninstall (that deletes your data); ask the person who shared it.
+Install the new APK over the old one, or let [Obtainium](https://github.com/ImranR98/Obtainium) do it: add the repo's URL and it installs each new release. Your goals, log and breaks stay. Every release is signed with the same key, so updates install in place. If Android ever says the app "conflicts with an existing package", don't uninstall (that deletes your data); ask the person who shared it.
 
 ## Requirements
 
