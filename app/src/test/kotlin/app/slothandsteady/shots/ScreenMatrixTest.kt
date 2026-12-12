@@ -77,6 +77,8 @@ class ScreenMatrixTest(private val case: Case) {
             Case("plan", "mid_plan", font = Font.F200, width = S),
             Case("plan", "on_break", dark = true),
             Case("plan", "mid_plan", width = T),
+            // another week's page: the way back is a named action (D58)
+            Case("plan", "on_break", state = "on_break-next-week", steps = listOf("NextWeekButton")),
         )) + screen("goals", listOf(
             Case("goals", "mid_plan", dark = true),
             Case("goals", "year_of_logs", dark = true),
@@ -92,6 +94,8 @@ class ScreenMatrixTest(private val case: Case) {
             Case("goal", "at_risk", state = "at_risk-race", steps = listOf("GoalLane-1")),
             Case("goal", "at_risk", state = "at_risk-distance", font = Font.F130, steps = listOf("GoalLane-2")),
             Case("goal", "edge_long_text", state = "edge_long_text-race", font = Font.F200, width = S, steps = listOf("GoalLane-1")),
+            // at expanded width a goal from Today opens in the Goals list-detail (D58)
+            Case("goal", "mid_plan", state = "mid_plan-race", width = T, steps = listOf("GoalLane-1")),
         ) + listOf(
             Case("you", "mid_plan"),
             Case("you", "mid_plan", dark = true),

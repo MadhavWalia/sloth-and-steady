@@ -36,5 +36,6 @@ appId: app.slothandsteady.debug
 - tapOn:
     id: "NextWeekButton"
 - assertVisible: "Break until .*"
-- assertVisible: "On break"
+# a break day names its break under the title (D58)
+- assertVisible: "Tokyo"
 - takeScreenshot: break_on_plan

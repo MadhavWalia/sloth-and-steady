@@ -82,7 +82,8 @@ fun PlanScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snac
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (index != current) app.slothandsteady.ui.components.TextAction("This week", { index = current }, Modifier.padding(start = 62.dp))
+        // a control names its action: on its own, "This week" read as a heading over the week it isn't (D58)
+        if (index != current) app.slothandsteady.ui.components.TextAction("Go to this week", { index = current }, Modifier.padding(start = 62.dp))
         w.note?.let { AdjustmentLine(it, Modifier.padding(horizontal = 22.dp).padding(bottom = 8.dp)) }
         w.days.forEach { d -> DayRow(d, plan, today) { sheet = d } }
         LaneEnd()
@@ -111,13 +112,23 @@ private fun DayRow(d: Day, plan: Plan, today: LocalDate, onClick: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(d.session.title, style = MaterialTheme.typography.titleMedium, color = c.onSurface)
-                val pace = plan.paceShort(d.session).takeIf { it.isNotEmpty() && d.session.isRun }
-                if (isToday || pace != null) Text(androidx.compose.ui.text.buildAnnotatedString {
+                // a break day names its break once, under the title, as Today does ("On break · Tokyo"); the title
+                // already says "On break", "Ill" or "Injured", so a default name that repeats it is left out (D58)
+                val brk = d.brk
+                val second = when {
+                    brk != null && d.session.type == SessionType.BREAK -> brk.name.takeIf { it.isNotBlank() && it != d.session.title && it != "Break" }
+                    // the optional easy run or strength a break leaves in place (a race keeps its own line)
+                    brk != null && d.session.optional -> "On break · ${brk.name}"
+                    else -> plan.paceShort(d.session).takeIf { it.isNotEmpty() && d.session.isRun }
+                }
+                if (isToday || second != null) Text(androidx.compose.ui.text.buildAnnotatedString {
                     if (isToday) withStyle(androidx.compose.ui.text.SpanStyle(color = x.good, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) {
-                        append(if (pace != null) "Today · " else "Today")
+                        append(if (second != null) "Today · " else "Today")
                     }
-                    pace?.let { append(it) }
-                }, style = MaterialTheme.typography.bodySmall, color = if (isToday) x.infieldMuted else c.onSurfaceVariant)
+                    second?.let { append(it) }
+                // a break name repeats on every day of the break, so it's cut to one line; a pace always wraps whole
+                }, style = MaterialTheme.typography.bodySmall, color = if (isToday) x.infieldMuted else c.onSurfaceVariant,
+                    maxLines = if (brk != null) 1 else Int.MAX_VALUE, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
             Column(horizontalAlignment = Alignment.End) {
                 if (d.session.isRun && d.session.km > 0) Text("${kmText(d.session.km)}\u00A0km", style = MaterialTheme.typography.titleSmall, color = c.onSurface)
@@ -128,7 +139,6 @@ private fun DayRow(d: Day, plan: Plan, today: LocalDate, onClick: () -> Unit) {
                         Text(" Done", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp), color = x.good)
                     }
                     d.skipped -> Text("Skipped", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp), color = c.onSurfaceVariant)
-                    d.brk != null && d.original.isRun -> Text("On break", style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp), color = c.onSurfaceVariant)
                 }
             }
         }

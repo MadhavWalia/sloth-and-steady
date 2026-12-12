@@ -74,14 +74,20 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
         return
     }
     val plan = model.plan(today)
-    // System Back from another tab returns to Today before leaving the app.
-    BackHandler(enabled = openGoal != null || tab != Tab.TODAY) { if (openGoal != null) openGoal = null else tab = Tab.TODAY }
 
     // Wide screens (tablets, unfolded foldables) get a navigation rail; phones a bottom bar.
     val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
     val wide = width >= 600
     // expanded width: the Goals tab shows the list and the open goal side by side (Material list-detail)
     val twoPane = width >= 840
+    // A goal opened from Today or You: on a phone its detail covers the tab; at expanded width it opens in the
+    // Goals list-detail, so the detail never sits alone in a 720 dp column (D58)
+    val open: (String) -> Unit = { id -> if (twoPane) tab = Tab.GOALS; openGoal = id }
+    // System Back closes an open goal, then returns to Today before leaving the app. In the two-pane Goals view a
+    // goal is always shown, so Back there goes straight to Today.
+    BackHandler(enabled = openGoal != null || tab != Tab.TODAY) {
+        if (openGoal != null && !(twoPane && tab == Tab.GOALS)) openGoal = null else { openGoal = null; tab = Tab.TODAY }
+    }
     val itemColors = NavigationBarItemDefaults.colors(
         selectedIconColor = MaterialTheme.colorScheme.onSurface, selectedTextColor = MaterialTheme.colorScheme.onSurface,
         indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -118,7 +124,7 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
                 androidx.compose.animation.Crossfade(tab to (goal != null && !(twoPane && tab == Tab.GOALS)), label = "tab") { (current, detail) ->
                     if (detail && goal != null) GoalDetailScreen(model, plan, state, today, goal, onBack = { openGoal = null })
                     else when (current) {
-                        Tab.TODAY -> TodayScreen(model, plan, state, today, snackbar) { openGoal = it }
+                        Tab.TODAY -> TodayScreen(model, plan, state, today, snackbar) { open(it) }
                         Tab.PLAN -> PlanScreen(model, plan, state, today, snackbar)
                         Tab.GOALS -> if (twoPane) androidx.compose.foundation.layout.Row {
                             Box(Modifier.weight(0.42f)) { GoalsScreen(plan, state, today, { openGoal = it }, selected = goal ?: plan.standings.firstOrNull()?.goalId) }
@@ -126,7 +132,7 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
                                 (goal ?: plan.standings.firstOrNull()?.goalId)?.let { GoalDetailScreen(model, plan, state, today, it, onBack = { openGoal = null }, showBack = false) }
                             }
                         } else GoalsScreen(plan, state, today, { openGoal = it })
-                        Tab.YOU -> YouScreen(model, plan, state, today) { openGoal = it }
+                        Tab.YOU -> YouScreen(model, plan, state, today) { open(it) }
                     }
                 }
               }

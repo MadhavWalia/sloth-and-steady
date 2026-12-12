@@ -164,7 +164,7 @@ class ComponentSheetsTest {
         ButtonRow(Modifier.padding(horizontal = 16.dp)) { PillButton("Cancel", {}, filled = false); PillButton("Save", {}, Modifier.weight(1f)) }
         Caption("text actions: quieter, a verb and at most one word")
         Row(Modifier.padding(horizontal = 8.dp)) { TextAction("Log run", {}); TextAction("Move", {}); TextAction("Readiness check", {}) }
-        Row(Modifier.padding(horizontal = 8.dp)) { TextAction("Revise target", {}, color = app.slothandsteady.ui.theme.Sloth.colors.atRisk, chevron = true); TextAction("This week", {}) }
+        Row(Modifier.padding(horizontal = 8.dp)) { TextAction("Revise target", {}, color = app.slothandsteady.ui.theme.Sloth.colors.atRisk, chevron = true); TextAction("Go to this week", {}) }
     }
 
     @Test fun buttonsLight() = sheet("PillButton_states", false) { Buttons() }
