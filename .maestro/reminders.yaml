@@ -16,16 +16,17 @@ appId: app.slothandsteady.debug
 - assertVisible: "Log today: Easy 4.km.*"
 - takeScreenshot: reminders_shade
 # pulling down on a notification expands it: first the group, then the evening reminder, which shows its actions
-- swipe:
-    from:
-      text: "Log today: Easy 4.km.*"
-    direction: DOWN
-- waitForAnimationToEnd
-- swipe:
-    from:
-      text: "Log today: Easy 4.km.*"
-    direction: DOWN
-- waitForAnimationToEnd
+# How many pulls that takes varies (two locally, more on the CI emulator), so pull until Done shows.
+- repeat:
+    while:
+      notVisible: "Done"
+    times: 3
+    commands:
+      - swipe:
+          from:
+            text: "Log today: Easy 4.km.*"
+          direction: DOWN
+      - waitForAnimationToEnd
 - takeScreenshot: reminders_actions
 - tapOn: "Done"
 - pressKey: Home
