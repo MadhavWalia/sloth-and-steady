@@ -226,7 +226,10 @@ object Engine {
             val prev = weeks[i - 1]
             val trip = prev.days.any { it.brk != null }
             val missed = prev.days.filter { it.original.isRun && !counts(it) && it.brk == null }.map { DOW.format(it.date) }
+            // a week that is itself in a break says so; "eased back after" is only for the week after one
+            val own = w.days.firstNotNullOfOrNull { it.brk }
             val note = when {
+                own != null -> "Break until ${DM.format(own.end)}. The plan picks up after it."
                 prev.score < 0.75 && trip -> "Eased back after the break."
                 prev.score in 0.40..<0.75 && missed.isNotEmpty() ->
                     "${missed.joinToString(" and ")} missed. This week holds at ${kmText(w.plannedKm)} km instead of stepping up."

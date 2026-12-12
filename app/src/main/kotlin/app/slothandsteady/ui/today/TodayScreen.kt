@@ -110,6 +110,11 @@ fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit,
             plan.paceFor(s).takeIf { it.isNotEmpty() && plan.paceShort(s).isEmpty() }?.let {
                 Text(it, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            // an optional session on a break day says whose break it is (lld/06: "On break · Tokyo", optional easy run)
+            day.brk?.takeIf { s.type != SessionType.BREAK }?.let {
+                Text("On break · ${it.name}", Modifier.testTag("BreakLine").padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (s.detail.isNotEmpty() && s.type in setOf(SessionType.REST, SessionType.BREAK)) {
                 Text(s.detail, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

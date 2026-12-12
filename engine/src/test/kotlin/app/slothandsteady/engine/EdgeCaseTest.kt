@@ -86,4 +86,14 @@ class EdgeCaseTest {
         assertTrue(vol.context, vol.context.startsWith("1,000\u00A0km in 365\u00A0days"))
         assertEquals("4\u00A0runs a week", cons.context)
     }
+
+    /** Seen on the emulator (edge_long_text, 31 Dec inside a 24 Dec - 2 Jan break). */
+    @Test fun aWeekInsideABreakSaysSoInsteadOfEasedBack() {
+        val goal = half(LocalDate.of(2027, 3, 21))
+        val brk = Break("x", "Christmas", start.plusWeeks(2).plusDays(3), start.plusWeeks(4).plusDays(1), mode = BreakMode.EASY_IF_POSSIBLE)
+        val plan = Engine.build(State(goals = listOf(goal), breaks = listOf(brk)), start.plusWeeks(3).plusDays(4))
+        val noted = plan.weeks.filter { w -> w.days.any { it.brk != null } && w.note != null }
+        assertTrue("a long break leaves the runner behind, so some break week carries a note", noted.isNotEmpty())
+        noted.forEach { w -> assertTrue("week ${w.index}: \"${w.note}\"", w.note!!.startsWith("Break until")) }
+    }
 }

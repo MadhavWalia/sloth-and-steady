@@ -109,7 +109,8 @@ fun DayChips(days: List<Day>, today: LocalDate, modifier: Modifier = Modifier) {
     Row(modifier.testTag("DayChips").fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         days.forEachIndexed { i, d ->
             val isToday = d.date == today
-            val missed = d.skipped || (d.brk != null && d.original.isRun && !d.done)
+            // a break is a pause, not a miss (lld/04-engine.md): break days are hatched, never dashed. Only a skip is missed.
+            val missed = d.skipped && d.brk == null
             val shape = RoundedCornerShape(6.dp)
             val (bg, fg) = when {
                 isToday -> c.primary to c.onPrimary
