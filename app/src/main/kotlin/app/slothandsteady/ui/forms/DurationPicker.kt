@@ -116,6 +116,10 @@ private fun Colon() = Text(":", Modifier.width(20.dp).padding(top = 6.dp), textA
 private fun TimeBox(value: TextFieldValue, onValue: (TextFieldValue) -> Unit, label: String, max: Int,
                 me: FocusRequester, next: FocusRequester?, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
+    // true from gaining focus until the first keystroke: that keystroke replaces the box's value. Select-all on focus
+    // alone isn't reliable (it lands asynchronously), and when it missed, digits were appended to "00" and the box
+    // jumped on every key: typing 0 1 5 5 0 0 gave 00:15:00 (found by the setup flow, D56).
+    var fresh by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(Modifier.fillMaxWidth().height(72.dp), shape = RoundedCornerShape(8.dp),
@@ -128,7 +132,11 @@ private fun TimeBox(value: TextFieldValue, onValue: (TextFieldValue) -> Unit, la
               androidx.compose.foundation.text.selection.TextSelectionColors(c.tertiary, androidx.compose.ui.graphics.Color.Transparent)) {
             BasicTextField(value,
                 { v ->
-                    val digits = v.text.filter(Char::isDigit).takeLast(2)
+                    val incoming = v.text
+                    // the first key after focus replaces: drop the old value whether the selection landed or not
+                    val typed = if (fresh && incoming.length > value.text.length && incoming.startsWith(value.text)) incoming.substring(value.text.length) else incoming
+                    if (incoming != value.text) fresh = false
+                    val digits = typed.filter(Char::isDigit).takeLast(2)
                     // like the M3 time input, a value out of range is refused rather than flagged
                     if ((digits.toIntOrNull() ?: 0) > max) return@BasicTextField
                     onValue(TextFieldValue(digits, TextRange(digits.length)))
@@ -137,6 +145,7 @@ private fun TimeBox(value: TextFieldValue, onValue: (TextFieldValue) -> Unit, la
                 Modifier.testTag("TimeBox-$label").focusRequester(me).semantics { contentDescription = label }
                     .onFocusChanged {
                         focused = it.isFocused
+                        fresh = it.isFocused
                         // select all on entry, so typing replaces the value like the M3 time input
                         if (it.isFocused) onValue(value.copy(selection = TextRange(0, value.text.length)))
                     }

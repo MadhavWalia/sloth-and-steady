@@ -1,0 +1,25 @@
+# Today: Done, Undo, Skip, Undo on the NOW lane, with the goal lanes following.
+# fixture: mid_plan
+appId: app.slothandsteady.debug
+---
+- launchApp
+- assertVisible:
+    id: "DoneButton"
+- tapOn:
+    id: "DoneButton"
+- assertVisible:
+    id: "UndoButton"
+- takeScreenshot: today_done
+- tapOn:
+    id: "UndoButton"
+- assertVisible:
+    id: "SkipButton"
+- tapOn:
+    id: "SkipButton"
+- assertVisible: "Skipped"
+- takeScreenshot: today_skipped
+- tapOn:
+    id: "UndoButton"
+- assertVisible:
+    id: "DoneButton"
+- assertNotVisible: "Skipped"

@@ -1,0 +1,40 @@
+# You: add a planned break, then see it in the list and on Plan.
+# fixture: mid_plan
+appId: app.slothandsteady.debug
+---
+- launchApp
+- tapOn:
+    id: "Nav-You"
+- scrollUntilVisible:
+    element:
+      id: "AddBreakRow"
+- tapOn:
+    id: "AddBreakRow"
+- assertVisible: "New break"
+- tapOn:
+    id: "BreakNameField"
+- inputText: "Tokyo"
+- hideKeyboard
+- tapOn:
+    id: "DateField-From"
+- tapOn:
+    id: "OKButton"
+- scrollUntilVisible:
+    element:
+      id: "SaveButton"
+- takeScreenshot: break_form
+- tapOn:
+    id: "SaveButton"
+- scrollUntilVisible:
+    element:
+      text: "Tokyo"
+    direction: UP
+- takeScreenshot: break_listed
+- tapOn:
+    id: "Nav-Plan"
+# the break starts in 7 days, so it's on next week's page
+- tapOn:
+    id: "NextWeekButton"
+- assertVisible: "Break until .*"
+- assertVisible: "On break"
+- takeScreenshot: break_on_plan

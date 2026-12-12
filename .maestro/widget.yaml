@@ -1,0 +1,27 @@
+# The widget on a real launcher: pin it, tap Done on it, and see the app follow.
+# fixture: mid_plan
+# adb: shell am start -W -n app.slothandsteady.debug/app.slothandsteady.MainActivity
+# adb: shell am broadcast -a app.slothandsteady.debug.PIN_WIDGET -p app.slothandsteady.debug
+appId: app.slothandsteady.debug
+---
+- tapOn:
+    text: "(?i)add to home screen|add"
+- pressKey: Home
+- repeat:
+    while:
+      notVisible: "Easy 4.km . 4.strides"
+    times: 4
+    commands:
+      - swipe:
+          direction: LEFT
+- takeScreenshot: widget_on_home
+- tapOn:
+    text: "Done"
+    index: 0
+- assertVisible: "Undo"
+- takeScreenshot: widget_done
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "UndoButton"
+    timeout: 15000

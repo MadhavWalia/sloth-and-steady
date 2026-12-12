@@ -1,0 +1,36 @@
+# Reminders: the evening notification's Done action logs today's run without opening the app.
+# fixture: mid_plan
+# adb: shell pm grant app.slothandsteady.debug android.permission.POST_NOTIFICATIONS
+# adb: shell am start -W -n app.slothandsteady.debug/app.slothandsteady.MainActivity
+# adb: shell am broadcast -a app.slothandsteady.debug.FIRE_MORNING -p app.slothandsteady.debug
+# adb: shell am broadcast -a app.slothandsteady.debug.FIRE_EVENING -p app.slothandsteady.debug
+# adb: shell input keyevent KEYCODE_HOME
+# adb: shell cmd statusbar expand-notifications
+appId: app.slothandsteady.debug
+---
+# the header opened the shade (a swipe from the top edge is unreliable on the emulator)
+- waitForAnimationToEnd
+# the two reminders arrive as one group; both titles show while it's collapsed.
+# "." stands for the no-break space the app puts between a number and its unit ("4 km")
+- assertVisible: "Today: Easy 4.km.*"
+- assertVisible: "Log today: Easy 4.km.*"
+- takeScreenshot: reminders_shade
+# pulling down on a notification expands it: first the group, then the evening reminder, which shows its actions
+- swipe:
+    from:
+      text: "Log today: Easy 4.km.*"
+    direction: DOWN
+- waitForAnimationToEnd
+- swipe:
+    from:
+      text: "Log today: Easy 4.km.*"
+    direction: DOWN
+- waitForAnimationToEnd
+- takeScreenshot: reminders_actions
+- tapOn: "Done"
+- pressKey: Home
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "UndoButton"
+    timeout: 15000

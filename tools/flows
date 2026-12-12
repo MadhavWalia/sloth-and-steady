@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Run the Maestro flows in .maestro/ on the emulator (lld/12-ui-testing.md, phase 8).
+#
+# Usage: tools/flows                 every flow
+#        tools/flows setup widget    just these (names without .yaml)
+#
+# Maestro can't run adb, so a flow declares its setup in header comments, run in order before the flow:
+#   # fixture: mid_plan     tools/seed: load the fixture into the debug app and set the clock to its day
+#   # adb: shell am ...     any adb command (grant a permission, fire a debug broadcast, start the app)
+# Screenshots and debug output land in ux-review/latest/<flow>/ (gitignored). Exit code = number of failed flows.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+export ADB_SERVER_SOCKET="${ADB_SERVER_SOCKET:-tcp:127.0.0.1:5037}"
+command -v maestro >/dev/null || export PATH="$HOME/.maestro/bin:$PATH"
+[ -n "${JAVA_HOME:-}" ] || export JAVA_HOME="$HOME/.local/jdk/jdk-21.0.13.1+2"
+
+if [ $# -gt 0 ]; then flows=(); for n in "$@"; do flows+=(".maestro/$n.yaml"); done
+else flows=(.maestro/*.yaml); fi
+
+failed=0; passed=()
+# Gboard's stylus tutorial opens over the keyboard on a fresh emulator and swallows typed text (D56)
+adb shell settings put secure stylus_handwriting_enabled 0 >/dev/null 2>&1
+for f in "${flows[@]}"; do
+  name="$(basename "$f" .yaml)"
+  [ -f "$f" ] || { echo "no flow $f" >&2; failed=$((failed + 1)); continue; }
+  echo "── $name"
+  # every flow starts from a clean screen: no shade left open, no dialog, home
+  adb shell cmd statusbar collapse >/dev/null 2>&1; adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1
+  while IFS= read -r line; do
+    case "$line" in
+      # </dev/null: adb shell reads stdin and would swallow the rest of the header
+      "# fixture: "*) tools/seed "${line#\# fixture: }" </dev/null | sed 's/^/   /' ;;
+      "# adb: "*) eval "adb ${line#\# adb: }" </dev/null >/dev/null 2>&1; sleep 1 ;;
+    esac
+  done < <(sed -n '/^---/q;p' "$f")
+  out="ux-review/latest/$name"; rm -rf "$out"; mkdir -p "$out"
+  # Maestro keeps each run (screenshots, failure captures, logs) under ~/.maestro/tests/<time>/; copy it next to the log
+  before="$(ls -1d "$HOME"/.maestro/tests/*/ 2>/dev/null | tail -1)"
+  if maestro test --no-reinstall-driver "$f" > "$out/run.log" 2>&1; then ok=1; else ok=0; fi
+  run="$(ls -1d "$HOME"/.maestro/tests/*/ 2>/dev/null | tail -1)"
+  # Maestro's on-device driver sometimes dies mid-run (DeviceServerDiedException): that's the tool, not the app.
+  # Rerun the flow once, from its header, before calling it a failure.
+  if [ "$ok" = 0 ] && grep -qs DeviceServerDied "$run/maestro.log"; then
+    echo "   (Maestro's driver died; running again)"
+    adb shell cmd statusbar collapse >/dev/null 2>&1; adb shell input keyevent KEYCODE_HOME >/dev/null 2>&1
+    while IFS= read -r line; do
+      case "$line" in
+        "# fixture: "*) tools/seed "${line#\# fixture: }" </dev/null >/dev/null ;;
+        "# adb: "*) eval "adb ${line#\# adb: }" </dev/null >/dev/null 2>&1; sleep 1 ;;
+      esac
+    done < <(sed -n '/^---/q;p' "$f")
+    before="$run"
+    if maestro test --no-reinstall-driver "$f" > "$out/run.log" 2>&1; then ok=1; fi
+    run="$(ls -1d "$HOME"/.maestro/tests/*/ 2>/dev/null | tail -1)"
+  fi
+  [ -n "$run" ] && [ "$run" != "$before" ] && find "$run" -name '*.png' -exec cp {} "$out/" \; && cp "$run/maestro.log" "$out/" 2>/dev/null
+  if [ "$ok" = 1 ]; then echo "   passed"; passed+=("$name")
+  else
+    echo "   FAILED: $(grep -m1 -E 'FAILED|Element not found|Invalid|DeviceServerDied' "$out/run.log" "$out/maestro.log" 2>/dev/null | cut -c1-200)"
+    echo "   evidence: $out/"; failed=$((failed + 1))
+  fi
+done
+echo "── ${#passed[@]} passed, $failed failed"
+exit "$failed"

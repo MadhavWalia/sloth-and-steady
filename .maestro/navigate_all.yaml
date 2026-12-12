@@ -1,0 +1,34 @@
+# Every destination, a goal's detail and Back. Runs on the phone and the tablet (navigation rail).
+# fixture: mid_plan
+appId: app.slothandsteady.debug
+---
+- launchApp
+- assertVisible:
+    id: "TodayScreen"
+- takeScreenshot: nav_today
+- tapOn:
+    id: "GoalLane-1"
+- assertVisible:
+    id: "GoalDetailScreen"
+- takeScreenshot: nav_goal_detail
+- back
+- assertVisible:
+    id: "TodayScreen"
+- tapOn:
+    id: "Nav-Plan"
+- assertVisible:
+    id: "PlanScreen"
+- takeScreenshot: nav_plan
+- tapOn:
+    id: "Nav-Goals"
+- assertVisible:
+    id: "GoalsScreen"
+- takeScreenshot: nav_goals
+- tapOn:
+    id: "Nav-You"
+- assertVisible:
+    id: "YouScreen"
+- takeScreenshot: nav_you
+- back
+- assertVisible:
+    id: "TodayScreen"

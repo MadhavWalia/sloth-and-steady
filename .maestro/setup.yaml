@@ -1,0 +1,50 @@
+# First run: welcome, a half-marathon goal with a target time, running days, no side goal, the notification
+# prompt, and Today with the plan built.
+# fixture: first_run
+# adb: shell pm revoke app.slothandsteady.debug android.permission.POST_NOTIFICATIONS
+appId: app.slothandsteady.debug
+---
+- launchApp
+- assertVisible:
+    id: "GetStartedButton"
+- takeScreenshot: setup_1_welcome
+- tapOn:
+    id: "GetStartedButton"
+- tapOn:
+    id: "GoalKind-RACE"
+- assertVisible:
+    id: "Chip-Half"
+- tapOn:
+    id: "DurationField-TargetTime"
+- waitForAnimationToEnd
+- tapOn:
+    id: "TimeBox-Hours"
+- inputText: "01"
+- inputText: "55"
+- inputText: "00"
+- hideKeyboard
+- takeScreenshot: setup_2_target_time
+- tapOn:
+    id: "OKButton"
+- assertVisible: "1:55:00"
+- scrollUntilVisible:
+    element:
+      id: "SaveButton"
+- tapOn:
+    id: "SaveButton"
+- tapOn:
+    id: "NextButton"
+- tapOn:
+    id: "NotNowButton"
+- tapOn:
+    id: "AllowRemindersButton"
+- tapOn:
+    text: "(?i)allow"
+    optional: true
+- tapOn:
+    id: "StartButton"
+- assertVisible:
+    id: "NowLane"
+- assertVisible:
+    id: "GoalLane-1"
+- takeScreenshot: setup_3_today
