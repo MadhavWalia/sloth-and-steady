@@ -10,7 +10,14 @@ import kotlin.math.roundToInt
 
 enum class Trend { ON, BEHIND, AHEAD }
 
-data class AtRisk(val message: String, val suggestion: String?)
+/**
+ * A goal at risk (lld/13, D52): [message] says what is wrong in plain words, [suggestion] is one sentence with the
+ * proposed value, and [action] is the short button label ("Revise target"); null when there is nothing to tap.
+ */
+data class AtRisk(val message: String, val suggestion: String?, val action: String? = null)
+
+/** One row of a goal's detail: a plain label, one rounded value, and an optional muted second line (lld/13). */
+data class Fact(val label: String, val value: String, val note: String? = null)
 
 /**
  * Where a goal stands against schedule (lld/04-engine.md section 3).
@@ -31,6 +38,8 @@ data class Standing(
     /** Rail position at the end of each completed week, oldest first (Progress history). */
     val history: List<Double>,
     val reached: Boolean = false,
+    /** At most three rows for the goal detail, each with one rounded value (D50). */
+    val facts: List<Fact> = emptyList(),
 )
 
 object Standings {
@@ -46,6 +55,39 @@ object Standings {
     private fun trendOf(rail: Double, on: Double) = when { rail > on -> Trend.AHEAD; rail < -on -> Trend.BEHIND; else -> Trend.ON }
 
     private val DAY = java.time.format.DateTimeFormatter.ofPattern("EEE d\u00A0MMM", Locale.ENGLISH)
+
+    /** "Sun 21 Mar", with the year only when it isn't this year (D52). */
+    fun dayText(d: LocalDate, today: LocalDate): String = DAY.format(d) + if (d.year != today.year) " ${d.year}" else ""
+
+    /** "8 weeks away", "in 5 days", "tomorrow", "today". */
+    fun awayText(d: LocalDate, today: LocalDate): String {
+        val days = ChronoUnit.DAYS.between(today, d)
+        return when {
+            days == 0L -> "today"
+            days == 1L -> "tomorrow"
+            days < 14 -> "in $days\u00A0days"
+            else -> "${days / 7}\u00A0weeks away"
+        }
+    }
+
+    /** A predicted race time to the minute ("1:56"), or minutes under an hour ("25 min"); results keep seconds. */
+    fun predictedText(sec: Double): String {
+        val m = Math.round(sec / 60).toInt()
+        return if (m >= 60) "${m / 60}:${(m % 60).toString().padStart(2, '0')}" else "$m\u00A0min"
+    }
+
+    /** "1 min over target", "on target", "3 min under target". */
+    fun targetGapText(predictedSec: Double, targetSec: Int): String {
+        val gap = Math.round((predictedSec - targetSec) / 60).toInt()
+        return when {
+            gap == 0 -> "on target"
+            gap > 0 -> "$gap\u00A0min over target"
+            else -> "${-gap}\u00A0min under target"
+        }
+    }
+
+    /** Goal-level km: whole km for goals of 100 km or more (no false precision), one decimal for small goals. */
+    private fun goalKm(km: Double, target: Double) = if (target >= 100) fmtKm(Math.round(km).toDouble()) else fmtKm(km)
 
     /** "Starts Mon 14 Dec": the phrase for any goal that hasn't begun. */
     fun startsText(start: LocalDate): String = "Starts ${DAY.format(start)}"
@@ -89,16 +131,23 @@ object Standings {
             val target = goal.targetSec
             if (target != null && projectedSec > target + 30) {
                 atRisk = AtRisk(
-                    "Current fitness projects about ${hms(projectedSec)} on race day; ${hms(target.toDouble())} needs more than the remaining weeks can safely build.",
-                    "Revise target to ${hms(roundTo(projectedSec, 60))}",
+                    "Your fitness projects about ${predictedText(projectedSec)} on race day. ${predictedText(target.toDouble())} needs more than the weeks left can safely build.",
+                    "A realistic target now is ${predictedText(roundTo(projectedSec, 60))}.",
+                    "Revise target",
                 )
             }
             if (!inTaper && p + 1.25 * (built.lastBuild - c) < built.lastBuild - 0.5) {
                 atRisk = AtRisk("The plan is too far behind to catch up before the taper.",
-                    atRisk?.suggestion ?: "Move the race later or switch to a \"finish\" goal")
+                    "Move the race later, or make it a \"just finish\" goal.", "Change goal")
             }
         }
-        return Standing(goal.id, goal.name, hms(predicted), phrase, context, rail, trendOf(rail, 0.1), atRisk, history, raceDone)
+        val facts = buildList {
+            if (!raceDone) add(Fact("Predicted finish", predictedText(predicted),
+                goal.targetSec?.let { targetGapText(predicted, it) } ?: "just finish"))
+            add(Fact("Race day", dayText(goal.raceDate, today), if (raceDone) null else awayText(goal.raceDate, today)))
+            if (!today.isBefore(goal.start) && !raceDone) add(Fact("Plan", "Week $c\u00A0of ${plan.weeks.size}", if (inTaper) "taper" else null))
+        }
+        return Standing(goal.id, goal.name, hms(predicted), phrase, context, rail, trendOf(rail, 0.1), atRisk, history, raceDone, facts)
     }
 
     private fun roundTo(sec: Double, step: Int) = (Math.ceil(sec / step) * step)
@@ -123,8 +172,10 @@ object Standings {
         }
         val atRisk = if (built.failedChecks >= 3) AtRisk(
             "Three readiness checks in a row didn't pass. Progress is paused; a physio can help find out why.", null) else null
+        val facts = listOf(Fact("Stage", "$stage\u00A0of $final", BuildUp.STAGES[stage].name),
+            Fact("Goal", BuildUp.STAGES[final].name))
         return Standing(goal.id, goal.name, "Stage $stage\u00A0of $final", phrase, BuildUp.STAGES[stage].name, rail,
-            trendOf(rail, 0.1), atRisk, history, built.stageReached)
+            trendOf(rail, 0.1), atRisk, history, built.stageReached, facts)
     }
 
     // ---------- volume ----------
@@ -177,8 +228,8 @@ object Standings {
         val phrase = when {
             done >= goal.targetKm -> "Goal reached"
             abs(delta) < tolerance -> "On schedule"
-            delta > 0 -> "${fmtKm(delta)}\u00A0km ahead"
-            else -> "${fmtKm(-delta)}\u00A0km behind"
+            delta > 0 -> "${goalKm(delta, goal.targetKm)}\u00A0km ahead"
+            else -> "${goalKm(-delta, goal.targetKm)}\u00A0km behind"
         }
         val daysLeft = ChronoUnit.DAYS.between(maxOf(today, goal.start), goal.end) + 1   // counted from the start, not before it
         val left = max(0.0, goal.targetKm - done)
@@ -192,8 +243,8 @@ object Standings {
         }
         val atRisk = if (!today.isAfter(goal.end) && done < goal.targetKm && required > cap * 1.05) {
             val weeksLeft = availableDays(state, today, goal.end) / 7.0
-            AtRisk("Needs ${fmtKm(required)}\u00A0km a week; more than ${fmtKm(cap)}\u00A0km a week risks injury.",
-                "Revise target to ${fmtKm(roundHalf(done + cap * weeksLeft))}\u00A0km")
+            AtRisk("Finishing needs about ${fmtKm(Math.round(required).toDouble())}\u00A0km a week. More than ${fmtKm(Math.round(cap).toDouble())}\u00A0km a week risks injury.",
+                "A safe target now is ${fmtKm(roundHalf(done + cap * weeksLeft))}\u00A0km.", "Revise target")
         } else null
         val history = generateSequence(Engine.mondayOf(goal.start)) { it.plusWeeks(1) }
             .takeWhile { it.plusDays(6).isBefore(minOf(today, goal.end.plusDays(1))) }.map { m ->
@@ -202,7 +253,14 @@ object Standings {
                 val e = goal.targetKm * availableDays(state, goal.start, end) / total
                 ((d - e) / (0.10 * goal.targetKm)).coerceIn(-1.0, 1.0)
             }.toList()
-        return Standing(goal.id, goal.name, "${fmtKm(done)}\u00A0km", phrase, context, rail, trendOf(rail, 0.05), atRisk, history, done >= goal.targetKm)
+        val facts = buildList {
+            add(Fact("Done", "${goalKm(done, goal.targetKm)}\u00A0of ${fmtKm(goal.targetKm)}\u00A0km"))
+            if (!today.isAfter(goal.end) && done < goal.targetKm) {
+                add(Fact("To finish", "${fmtKm(Math.round(required).toDouble())}\u00A0km a week"))
+                add(Fact("Left", "$daysLeft\u00A0days", "until ${dayText(goal.end, today)}"))
+            }
+        }
+        return Standing(goal.id, goal.name, "${goalKm(done, goal.targetKm)}\u00A0km", phrase, context, rail, trendOf(rail, 0.05), atRisk, history, done >= goal.targetKm, facts)
     }
 
     // ---------- consistency ----------
@@ -247,6 +305,11 @@ object Standings {
         val context = if (today.isBefore(goal.start)) "${goal.runsPerWeek}\u00A0runs a week"
             else if (pastWeeks.isEmpty()) (if (left == 0) "Week done" else "$left ${if (left == 1) "run" else "runs"} left this week")
             else "$met\u00A0of ${pastWeeks.size}\u00A0weeks met"
-        return Standing(goal.id, goal.name, "$done / $r", phrase, context, rail, trendOf(rail, 0.01), null, history)
+        val daysLeftInWeek = 6 - ChronoUnit.DAYS.between(monday, today).toInt()
+        val facts = buildList {
+            add(Fact("This week", "$done\u00A0of $r\u00A0runs", when (daysLeftInWeek) { 0 -> "last day"; 1 -> "1\u00A0day left"; else -> "$daysLeftInWeek\u00A0days left" }))
+            if (pastWeeks.isNotEmpty()) add(Fact("Weeks met", "$met\u00A0of ${pastWeeks.size}"))
+        }
+        return Standing(goal.id, goal.name, "$done / $r", phrase, context, rail, trendOf(rail, 0.01), null, history, facts = facts)
     }
 }

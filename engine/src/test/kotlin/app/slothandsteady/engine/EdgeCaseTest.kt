@@ -96,4 +96,28 @@ class EdgeCaseTest {
         assertTrue("a long break leaves the runner behind, so some break week carries a note", noted.isNotEmpty())
         noted.forEach { w -> assertTrue("week ${w.index}: \"${w.note}\"", w.note!!.startsWith("Break until")) }
     }
+
+    /** D50 number rules: one number per phrase, no decimals on long goals, predictions to the minute. */
+    @Test fun phrasesAndFactsFollowTheNumberRules() {
+        val today = start.plusWeeks(5).plusDays(5)
+        val goals = listOf(
+            RaceGoal("h", name = "Half", start = start, distanceM = 21_097.5, raceDate = LocalDate.of(2027, 3, 21), targetSec = 115 * 60,
+                fitness = Fitness(Result(10_000.0, 52 * 60 + 30), 30.0)),
+            VolumeGoal("v", name = "1,000 km", start = start, targetKm = 1000.0, end = start.plusYears(1)),
+            ConsistencyGoal("c", name = "4 runs", start = start, runsPerWeek = 4))
+        val plan = Engine.build(State(goals = goals, log = mapOf(start.plusDays(1) to LogEntry(Status.DONE, 7.3))), today)
+        plan.standings.forEach { s ->
+            assertTrue("one number at most: \"${s.phrase}\"", Regex("""\d+(\.\d+)?""").findAll(s.phrase).count() <= 1)
+            assertTrue("at most three facts for ${s.name}", s.facts.size in 1..3)
+        }
+        val vol = plan.standing("v")!!
+        assertTrue("no decimals on a 1,000 km goal: \"${vol.phrase}\"", !vol.phrase.contains('.'))
+        assertTrue(vol.facts.all { !it.value.contains(Regex("""\d\.\d""")) })
+        val race = plan.standing("h")!!.facts
+        assertEquals("Predicted finish", race[0].label)
+        assertTrue("to the minute: ${race[0].value}", Regex("""^\d:\d\d$""").matches(race[0].value))
+        assertTrue(race[0].note!!.endsWith("target"))
+        assertEquals("Race day", race[1].label)
+        assertEquals("This week", plan.standing("c")!!.facts[0].label)
+    }
 }

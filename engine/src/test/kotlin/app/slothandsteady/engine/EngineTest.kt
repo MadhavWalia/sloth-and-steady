@@ -149,7 +149,7 @@ class EngineTest {
         val plan = Engine.build(State(goals = listOf(race(42_195.0, 16, target = 3 * 3600))), start)
         val risk = plan.standing("r")!!.atRisk
         assertNotNull(risk)
-        assertTrue(risk!!.suggestion!!.startsWith("Revise target to"))
+        assertTrue(risk!!.suggestion!!.startsWith("A safe target now is") || risk.suggestion!!.startsWith("A realistic target now is")); assertEquals("Revise target", risk.action)
     }
 
     @Test fun stateRoundTripsThroughJson() {
