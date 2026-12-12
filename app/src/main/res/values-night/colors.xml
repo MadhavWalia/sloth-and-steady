@@ -2,7 +2,6 @@
 <resources>
     <color name="widget_bg">#1B1C1E</color>
     <color name="widget_lane_line">#333436</color>
-    <color name="widget_future_text">#A19C94</color>
     <color name="widget_ink">#F2EFEA</color>
     <color name="widget_infield">#22382A</color>
     <color name="widget_infield_line">#2F4D38</color>

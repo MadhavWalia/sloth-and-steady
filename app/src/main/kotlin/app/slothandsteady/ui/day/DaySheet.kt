@@ -41,6 +41,7 @@ import java.time.LocalDate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.semantics
+import app.slothandsteady.ui.components.exposed
 
 /** Strength routines carried over from Sub4 (lld/11-open-questions.md Q7). */
 object Strength {
@@ -148,8 +149,8 @@ private fun LogDialog(day: Day, timed: Boolean, raceDistanceM: Double?, onDismis
     AlertDialog(onDismissRequest = onDismiss,
         title = { Text(if (timed) "Log your time" else "Log this run") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!timed) OutlinedTextField(km, { km = it }, label = { Text("Distance (km)") }, singleLine = true,
+            Column(Modifier.exposed().testTag("LogDialog"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!timed) OutlinedTextField(km, { km = it }, Modifier.testTag("NumberField-Distance"), colors = app.slothandsteady.ui.components.fieldColors(), shape = app.slothandsteady.ui.components.FieldShape, label = { Text("Distance (km)") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 app.slothandsteady.ui.forms.DurationField("Time", sec, { sec = it }, emptyText = if (timed) "not set" else "optional", clearText = "Clear",
                     distanceM = if (timed) raceDistanceM else kmVal?.times(1000))

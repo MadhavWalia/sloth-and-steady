@@ -10,6 +10,7 @@
                 <action android:name="app.slothandsteady.debug.FIRE_MORNING" />
                 <action android:name="app.slothandsteady.debug.FIRE_EVENING" />
                 <action android:name="app.slothandsteady.debug.REFRESH_WIDGET" />
+                <action android:name="app.slothandsteady.debug.PIN_WIDGET" />
             </intent-filter>
         </receiver>
     </application>

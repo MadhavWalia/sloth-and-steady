@@ -215,7 +215,7 @@ fun GoalLane(number: Int, standing: Standing, modifier: Modifier = Modifier, onC
 fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = true, done: Boolean = false, height: Dp = 48.dp,
                icon: Int? = if (done) R.drawable.ic_check else null, tag: String = "${tagOf(text)}Button") {
     val c = MaterialTheme.colorScheme
-    val tagged = Modifier.testTag(tag).then(modifier)
+    val tagged = Modifier.exposed().testTag(tag).then(modifier)
     if (filled) Button(onClick, tagged.heightIn(min = height), shape = CircleShape,
         colors = if (done) ButtonDefaults.buttonColors(containerColor = c.tertiaryContainer, contentColor = c.onTertiaryContainer)
         else ButtonDefaults.buttonColors(containerColor = c.primary, contentColor = c.onPrimary),
@@ -233,7 +233,7 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 @Composable
 fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface,
                chevron: Boolean = false, tag: String = "${tagOf(text)}Button", enabled: Boolean = true) {
-    TextButton(onClick, Modifier.testTag(tag).then(modifier).heightIn(min = 48.dp), enabled = enabled,
+    TextButton(onClick, Modifier.exposed().testTag(tag).then(modifier).heightIn(min = 48.dp), enabled = enabled,
         colors = ButtonDefaults.textButtonColors(contentColor = color), contentPadding = PaddingValues(horizontal = 8.dp)) {
         Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         if (chevron) Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.padding(start = 2.dp).size(18.dp))

@@ -6,6 +6,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -67,13 +69,10 @@ private object W {
     val ink = ColorProvider(Color(0xFF1E1F22), Color(0xFFF2EFEA))
     val muted = ColorProvider(Color(0xFF6B6B66), Color(0xFFA9A49C))
     val line = ColorProvider(Color(0xFFE7D6CF), Color(0xFF333436))
-    val rail = ColorProvider(Color(0xFF948379), Color(0xFF6A6B70))
     val clay = ColorProvider(Color(0xFFC2492F), Color(0xFFE0684A))
     val onClay = ColorProvider(Color(0xFFFFFFFF), Color(0xFF1B1C1E))
     val okBg = ColorProvider(Color(0xFFEEF3EE), Color(0xFF24342A))
     val ok = ColorProvider(Color(0xFF2F6B3F), Color(0xFF8FD19E))
-    val futureBg = ColorProvider(Color(0xFFF1EFEA), Color(0xFF26272A))
-    val futureText = ColorProvider(Color(0xFF6E6D68), Color(0xFFA19C94))
     // D51: the track band, its lane lines, "going well" green and at-risk amber
     val track = ColorProvider(Color(0xFFDD9077), Color(0xFF7E3E30))
     val trackLine = ColorProvider(Color(0xFFFFFFFF), Color(0xFFC98B78))
@@ -90,17 +89,26 @@ class TodayWidget : GlanceAppWidget() {
         val SMALL = DpSize(140.dp, 140.dp)
         val MEDIUM = DpSize(260.dp, 140.dp)
         val LARGE = DpSize(260.dp, 280.dp)
+        /** 4×3 on most launchers: today plus whole goal lanes, instead of a stretched medium with empty space (WT-1, WL-4). */
+        val TALL = DpSize(260.dp, 210.dp)
         val dateKey = ActionParameters.Key<String>("date")
 
         suspend fun refresh(context: Context) = TodayWidget().updateAll(context)
     }
 
-    override val sizeMode = SizeMode.Responsive(setOf(SMALL, MEDIUM, LARGE))
+    // Exact, not Responsive: the rails are bitmaps drawn to the widget's real width; Responsive reports the declared
+    // bucket (260 dp) on a wider cell, which left the track band short and centred. Layouts still switch at these sizes.
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val today = SlothApp.today()
-        val plan = SlothApp.model.plan(today)
-        provideContent { WidgetContent(plan, today) }
+        provideContent {
+            // Read the state inside the composition: Glance keeps a widget's session alive between updates, so a plan
+            // computed before provideContent would be stale after a change in the app (Android widget quality WT-3).
+            val state by SlothApp.model.state.collectAsState()
+            val today = SlothApp.today()
+            val plan = androidx.compose.runtime.remember(state, today) { SlothApp.model.plan(today) }
+            WidgetContent(plan, today)
+        }
     }
 }
 
@@ -132,7 +140,7 @@ private fun WidgetContent(plan: Plan, today: LocalDate) {
         when {
             plan.weeks.isEmpty() -> Message("Set up your first goal")
             day == null && today.isAfter(plan.weeks.last().monday) -> Message("Goal day passed. Set the next one.")
-            size.width >= TodayWidget.MEDIUM.width && size.height >= TodayWidget.LARGE.height -> Large(plan, day, today)
+            size.width >= TodayWidget.MEDIUM.width && size.height >= TodayWidget.TALL.height -> Large(plan, day, today)
             size.width >= TodayWidget.MEDIUM.width -> Medium(plan, day, today)
             else -> Now(plan, day, today, small = true)
         }
@@ -147,8 +155,8 @@ private fun Message(text: String) {
 }
 
 /**
- * A lane: gutter with NOW or the numeral, then the content. Widgets can't size a line to a
- * sibling's height, so the vertical gutter line of the app is left out here (lld/07-widget.md).
+ * A lane: gutter with NOW or the numeral, then the content. The gutter wash and its 2 dp line come from the
+ * background drawable, which stretches to the lane's height (a Glance view can't size a line to a sibling).
  */
 @Composable
 private fun Lane(gutter: String, big: Boolean = false, now: Boolean = false, fill: Boolean = false, nowBg: Int = app.slothandsteady.R.drawable.widget_now_lane,

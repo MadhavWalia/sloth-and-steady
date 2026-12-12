@@ -18,6 +18,7 @@ import java.time.LocalDate
  *   adb shell am broadcast -a app.slothandsteady.debug.FIRE_MORNING   -p app.slothandsteady.debug
  *   adb shell am broadcast -a app.slothandsteady.debug.FIRE_EVENING   -p app.slothandsteady.debug
  *   adb shell am broadcast -a app.slothandsteady.debug.REFRESH_WIDGET -p app.slothandsteady.debug
+ *   adb shell am broadcast -a app.slothandsteady.debug.PIN_WIDGET     -p app.slothandsteady.debug   # launcher's "Add to home screen" prompt
  *
  * The result line (`data="..."`) says what happened, including why nothing was posted.
  */
@@ -30,6 +31,13 @@ class DebugReceiver : BroadcastReceiver() {
                     FIRE_MORNING -> { Reminders.showMorning(ctx); "morning reminder: ${why(true)}" }
                     FIRE_EVENING -> { Reminders.showEvening(ctx); "evening reminder: ${why(false)}" }
                     REFRESH_WIDGET -> { TodayWidget.refresh(ctx); "widget refreshed" }
+                    PIN_WIDGET -> {
+                        val m = ctx.getSystemService(android.appwidget.AppWidgetManager::class.java)
+                        if (m.isRequestPinAppWidgetSupported) {
+                            m.requestPinAppWidget(android.content.ComponentName(ctx, app.slothandsteady.widget.TodayWidgetReceiver::class.java), null, null)
+                            "pin requested: confirm on the launcher"
+                        } else "this launcher can't pin widgets"
+                    }
                     else -> "unknown action ${intent.action}"
                 }
             } catch (e: Exception) { "failed: $e" }
@@ -53,6 +61,7 @@ class DebugReceiver : BroadcastReceiver() {
         const val FIRE_MORNING = "app.slothandsteady.debug.FIRE_MORNING"
         const val FIRE_EVENING = "app.slothandsteady.debug.FIRE_EVENING"
         const val REFRESH_WIDGET = "app.slothandsteady.debug.REFRESH_WIDGET"
+        const val PIN_WIDGET = "app.slothandsteady.debug.PIN_WIDGET"
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 }

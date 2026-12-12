@@ -72,6 +72,7 @@ class WidgetScreenshotTest {
     @Test fun mediumAtRiskDark() = render("medium", TodayWidget.MEDIUM, "at_risk", dark = true)
     @Test fun mediumEdge() = render("medium", TodayWidget.MEDIUM, "edge_long_text")
     @Test fun largeMid() = render("large", TodayWidget.LARGE, "mid_plan")
+    @Test fun threeRowsMid() = render("4x3", TodayWidget.TALL, "mid_plan")
     @Test fun largeMidDoneDark() = render("large", TodayWidget.LARGE, "mid_plan", dark = true, state = "mid_plan-done", mutate = ::done)
     @Test fun largeOnBreak() = render("large", TodayWidget.LARGE, "on_break")
     @Test fun tallMid() = render("tall", tall, "mid_plan")

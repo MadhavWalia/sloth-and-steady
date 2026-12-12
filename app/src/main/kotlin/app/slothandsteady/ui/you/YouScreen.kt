@@ -166,7 +166,7 @@ private fun ReminderRow(label: String, sub: String, r: Reminder, onChange: (Remi
     })
     if (pick) {
         val st = rememberTimePickerState(time.hour, time.minute, is24Hour = true)
-        AlertDialog(onDismissRequest = { pick = false }, text = { TimePicker(st) },
+        AlertDialog(onDismissRequest = { pick = false }, text = { TimePicker(st, colors = app.slothandsteady.ui.components.timePickerColors()) },
             confirmButton = { TextAction("OK", { onChange(r.copy(on = true, time = "%02d:%02d".format(st.hour, st.minute))); pick = false }) },
             dismissButton = { TextAction("Cancel", { pick = false }) })
     }

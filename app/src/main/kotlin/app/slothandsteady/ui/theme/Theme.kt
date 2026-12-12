@@ -11,8 +11,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Colour roles from lld/06-design-system.md. Contrast was measured there; don't change a
-// value without re-measuring it and logging the decision.
+// Colour roles: lld/06-design-system.md and DESIGN.md (D51-D53). Every pair was contrast-checked in both themes;
+// don't change a value without re-measuring it and logging the decision.
 private val Light = lightColorScheme(
     background = Color(0xFFFAFAF8), surface = Color(0xFFFAFAF8), surfaceContainer = Color(0xFFF2F1EC),
     // warm neutrals for dialogs, sheets and input boxes (unset, Material falls back to its purple baseline)
@@ -45,8 +45,6 @@ private val Dark = darkColorScheme(
 @Immutable
 data class SlothColors(
     val atRisk: Color,
-    val futureBg: Color,
-    val futureText: Color,
     val dark: Boolean,
     /** Today's surface: the infield the goals run around (D51). */
     val infield: Color,
@@ -62,10 +60,10 @@ data class SlothColors(
     val infieldMuted: Color,
 )
 
-private val LightExtra = SlothColors(atRisk = Color(0xFF8A5A12), futureBg = Color(0xFFF1EFEA), futureText = Color(0xFF6E6D68), dark = false,
+private val LightExtra = SlothColors(atRisk = Color(0xFF8A5A12), dark = false,
     infield = Color(0xFFE6F0E3), infieldLine = Color(0xFFC9DCC6), track = Color(0xFFDD9077), trackLine = Color(0xFFFFFFFF),
     gutterWash = Color(0xFFF7EAE4), good = Color(0xFF2F6B3F), infieldMuted = Color(0xFF55695A))
-private val DarkExtra = SlothColors(atRisk = Color(0xFFE3A740), futureBg = Color(0xFF26272A), futureText = Color(0xFFA19C94), dark = true,
+private val DarkExtra = SlothColors(atRisk = Color(0xFFE3A740), dark = true,
     infield = Color(0xFF22382A), infieldLine = Color(0xFF2F4D38), track = Color(0xFF7E3E30), trackLine = Color(0xFFC98B78),
     gutterWash = Color(0xFF241E1D), good = Color(0xFF8FD19E), infieldMuted = Color(0xFFA3BBA8))
 

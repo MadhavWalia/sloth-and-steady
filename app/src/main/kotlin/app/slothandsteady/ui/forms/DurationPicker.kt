@@ -119,12 +119,13 @@ private fun TimeBox(value: TextFieldValue, onValue: (TextFieldValue) -> Unit, la
     val c = MaterialTheme.colorScheme
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Surface(Modifier.fillMaxWidth().height(72.dp), shape = RoundedCornerShape(8.dp),
-            color = if (focused) c.primaryContainer else c.surfaceContainerHighest,
-            border = if (focused) BorderStroke(2.dp, c.primary) else null) {
+            // the focused box is a selection: infield green, not clay (D52)
+            color = if (focused) c.secondaryContainer else c.surfaceContainerHighest,
+            border = if (focused) BorderStroke(2.dp, c.tertiary) else null) {
           androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
           // select-all on entry stays (typing replaces), but without a highlight block over the digits
           androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.text.selection.LocalTextSelectionColors provides
-              androidx.compose.foundation.text.selection.TextSelectionColors(c.primary, androidx.compose.ui.graphics.Color.Transparent)) {
+              androidx.compose.foundation.text.selection.TextSelectionColors(c.tertiary, androidx.compose.ui.graphics.Color.Transparent)) {
             BasicTextField(value,
                 { v ->
                     val digits = v.text.filter(Char::isDigit).takeLast(2)
@@ -142,8 +143,8 @@ private fun TimeBox(value: TextFieldValue, onValue: (TextFieldValue) -> Unit, la
                     .fillMaxWidth(),
                 singleLine = true,
                 textStyle = MaterialTheme.typography.displaySmall.copy(fontSize = 44.sp, textAlign = TextAlign.Center,
-                    fontFeatureSettings = "tnum", color = if (focused) c.onPrimaryContainer else c.onSurface),
-                cursorBrush = SolidColor(c.primary),
+                    fontFeatureSettings = "tnum", color = if (focused) c.onSecondaryContainer else c.onSurface),
+                cursorBrush = SolidColor(c.tertiary),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = if (next != null) ImeAction.Next else ImeAction.Done))
           }
           }

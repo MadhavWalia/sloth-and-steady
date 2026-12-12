@@ -90,7 +90,7 @@ fun <T> Chips(options: List<T>, selected: T?, label: (T) -> String, onSelect: (T
 
 @Composable
 fun NumberField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, error: String? = null, decimal: Boolean = true) {
-    OutlinedTextField(value, onChange, modifier.testTag("NumberField-${tagOf(label)}").fillMaxWidth(), label = { Text(label) }, singleLine = true, isError = error != null,
+    OutlinedTextField(value, onChange, modifier.testTag("NumberField-${tagOf(label)}").fillMaxWidth(), colors = app.slothandsteady.ui.components.fieldColors(), shape = app.slothandsteady.ui.components.FieldShape, label = { Text(label) }, singleLine = true, isError = error != null,
         supportingText = { error?.let { Text(it) } }, keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number))
 }
 
@@ -103,7 +103,7 @@ fun DateField(label: String, date: LocalDate, onChange: (LocalDate) -> Unit, mod
         val st = rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
         DatePickerDialog(onDismissRequest = { open = false },
             confirmButton = { TextAction("OK", { st.selectedDateMillis?.let { onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }; open = false }) },
-            dismissButton = { TextAction("Cancel", { open = false }) }) { DatePicker(st) }
+            dismissButton = { TextAction("Cancel", { open = false }) }) { DatePicker(st, colors = app.slothandsteady.ui.components.datePickerColors()) }
     }
 }
 
@@ -207,7 +207,7 @@ fun GoalForm(kind: GoalKind, initial: Goal?, role: Role, today: LocalDate, onSav
             }
         }
         SectionTitle("Name")
-        OutlinedTextField(name, { name = it }, Modifier.testTag("GoalNameField").fillMaxWidth(), label = { Text("Goal name (optional)") }, singleLine = true)
+        OutlinedTextField(name, { name = it }, Modifier.testTag("GoalNameField").fillMaxWidth(), colors = app.slothandsteady.ui.components.fieldColors(), shape = app.slothandsteady.ui.components.FieldShape, label = { Text("Goal name (optional)") }, singleLine = true)
         errors.forEach { Text(it, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         ButtonRow(Modifier.padding(top = 20.dp)) {
             onCancel?.let { PillButton("Cancel", it, filled = false) }
@@ -254,7 +254,7 @@ fun BreakForm(initial: Break?, today: LocalDate, onSave: (Break) -> Unit, onDele
         SwitchRow("This already happened", after, { after = it; reason = if (it) BreakReason.ILLNESS else BreakReason.TRAVEL }, "For illness or injury you're adding afterwards.")
         if (after) Chips(listOf(BreakReason.ILLNESS, BreakReason.INJURY, BreakReason.OTHER), reason, { it.name.lowercase().replaceFirstChar { c -> c.uppercase() } }) { reason = it }
         else Chips(BreakMode.entries, mode, { if (it == BreakMode.NO_RUNNING) "No running" else "Easy runs if possible" }) { mode = it }
-        OutlinedTextField(name, { name = it }, Modifier.testTag("BreakNameField").fillMaxWidth().padding(top = 8.dp), label = { Text("Name, like Tokyo or Flu") }, singleLine = true)
+        OutlinedTextField(name, { name = it }, Modifier.testTag("BreakNameField").fillMaxWidth().padding(top = 8.dp), label = { Text("Name, like Tokyo or Flu") }, singleLine = true, colors = app.slothandsteady.ui.components.fieldColors(), shape = app.slothandsteady.ui.components.FieldShape)
         DateField("From", start, { start = it; if (end.isBefore(it)) end = it }, Modifier.padding(top = 8.dp))
         DateField("To", end, { end = it; if (start.isAfter(it)) start = it }, Modifier.padding(top = 8.dp))
         onDelete?.let { TextAction("Delete break", it, Modifier.padding(top = 12.dp)) }
