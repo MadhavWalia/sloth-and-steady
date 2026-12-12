@@ -65,7 +65,11 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Robolectric screenshot tests: one JVM, bounded heap (lld/10-tooling.md, memory budget).
-        unitTests.all { it.maxHeapSize = "1536m"; it.maxParallelForks = 1 }
+        unitTests.all {
+            it.maxHeapSize = "1536m"; it.maxParallelForks = 1
+            // -Pfixtures.write=true regenerates app/src/test/resources/fixtures (lld/12-ui-testing.md, phase 6)
+            it.systemProperty("fixtures.write", providers.gradleProperty("fixtures.write").getOrElse("false"))
+        }
     }
 }
 

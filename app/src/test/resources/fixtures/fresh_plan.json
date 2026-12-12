@@ -1,0 +1,48 @@
+{
+    "schema": 1,
+    "goals": [
+        {
+            "type": "race",
+            "id": "h",
+            "role": "main",
+            "name": "Half under 1:55",
+            "start": "2026-12-14",
+            "distanceM": 21097.5,
+            "raceDate": "2027-03-21",
+            "targetSec": 6900,
+            "fitness": {
+                "recent": {
+                    "distanceM": 10000.0,
+                    "sec": 3150,
+                    "date": null
+                },
+                "weeklyKm": 30.0,
+                "level": "intermediate"
+            },
+            "strength": true
+        }
+    ],
+    "log": {},
+    "results": {},
+    "breaks": [],
+    "swaps": [],
+    "checks": {},
+    "hcHidden": [],
+    "training": {
+        "perWeek": 4,
+        "longRunDay": 7
+    },
+    "settings": {
+        "morning": {
+            "on": true,
+            "time": "06:00"
+        },
+        "evening": {
+            "on": true,
+            "time": "20:30"
+        },
+        "theme": "system",
+        "units": "km",
+        "healthConnect": false
+    }
+}

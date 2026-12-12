@@ -1,20 +1,57 @@
 #!/usr/bin/env bash
-# Load a State fixture into the DEBUG app on the device (lld/12-ui-testing.md, phases 4 and 6).
-# Usage: tools/seed <fixture-name | path/to/state.json>
-# Fixtures live in app/src/test/resources/fixtures/<name>.json. run-as only works on debuggable
-# builds, so this refuses to touch a release install.
+# Load a State fixture into the DEBUG app on the emulator and set the emulator clock to the fixture's
+# "today", 07:00 local, so the app, its reminders and the widget see the same day as the screenshot tests
+# (lld/12-ui-testing.md, phases 4 and 6; D47).
+#
+# Usage: tools/seed <fixture-name>          fixtures: app/src/test/resources/fixtures/ (index.json lists them)
+#        tools/seed <path/to/state.json>    any state file; clock left alone
+#        tools/seed --keep-clock <name>     load the fixture but keep the current clock
+#        tools/seed --real-time             give the clock back to network time
+#        tools/seed --list                  list fixtures and their dates
+#
+# run-as only works on debuggable builds, so this refuses to touch a release install.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export ADB_SERVER_SOCKET="${ADB_SERVER_SOCKET:-tcp:127.0.0.1:5037}"
 PKG="${SAS_DEBUG_PACKAGE:-app.slothandsteady.debug}"
-[ $# -eq 1 ] || { echo "usage: tools/seed <fixture-name | file.json>" >&2; ls app/src/test/resources/fixtures 2>/dev/null | sed 's/\.json$//;s/^/  /' >&2; exit 2; }
-f="$1"; [ -f "$f" ] || f="app/src/test/resources/fixtures/$1.json"
-[ -f "$f" ] || { echo "no fixture '$1' (looked for $f)" >&2; exit 2; }
+DIR=app/src/test/resources/fixtures
+INDEX="$DIR/index.json"
+
+list() { python3 -I -c 'import json,sys
+for k, v in json.load(open(sys.argv[1])).items(): print("  %-15s %s  %s" % (k, v["today"], v["about"]))' "$INDEX"; }
+
+keep_clock=0
+case "${1:-}" in
+  --list) list; exit 0 ;;
+  --real-time) adb shell settings put global auto_time 1; echo "clock back on network time: $(adb shell date | tr -d '\r')"; exit 0 ;;
+  --keep-clock) keep_clock=1; shift ;;
+  "") echo "usage: tools/seed [--keep-clock] <fixture-name | file.json> | --list | --real-time" >&2; list >&2; exit 2 ;;
+esac
+[ $# -eq 1 ] || { echo "usage: tools/seed [--keep-clock] <fixture-name | file.json>" >&2; exit 2; }
+
+if [ -f "$1" ]; then f="$1"; today=""
+else
+  f="$DIR/$1.json"
+  [ -f "$f" ] || { echo "no fixture '$1'. Fixtures:" >&2; list >&2; exit 2; }
+  today="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["today"])' "$INDEX" "$1")"
+fi
 
 if ! adb shell run-as "$PKG" true >/dev/null 2>&1; then
   echo "refusing: $PKG is not installed as a debuggable build (run ./gradlew :app:installDebug)" >&2; exit 1
 fi
 adb shell am force-stop "$PKG"
+
+if [ -n "$today" ] && [ "$keep_clock" = 0 ]; then
+  tz="$(adb shell getprop persist.sys.timezone | tr -d '\r')"
+  ms="$(python3 -I -c 'import datetime,sys,zoneinfo
+y,m,d=map(int,sys.argv[1].split("-"))
+print(int(datetime.datetime(y,m,d,7,0,tzinfo=zoneinfo.ZoneInfo(sys.argv[2] or "UTC")).timestamp()*1000))' "$today" "$tz")"
+  # off network time, then set the clock through the alarm service so alarms and widgets hear about it
+  adb shell settings put global auto_time 0
+  adb shell cmd alarm set-time "$ms"
+  echo "clock: $(adb shell date | tr -d '\r')  (tools/seed --real-time to undo)"
+fi
+
 # the app's only data file is files/state.json (StateStore); drop the tmp and backup copies too
 adb shell run-as "$PKG" sh -c "'mkdir -p files && rm -f files/state.json.tmp files/state.json.bak'"
 adb exec-in run-as "$PKG" sh -c 'cat > files/state.json' < "$f"

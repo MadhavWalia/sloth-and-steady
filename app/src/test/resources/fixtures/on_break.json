@@ -1,0 +1,265 @@
+{
+    "schema": 1,
+    "goals": [
+        {
+            "type": "race",
+            "id": "h",
+            "role": "main",
+            "name": "Half under 1:55",
+            "start": "2026-12-14",
+            "distanceM": 21097.5,
+            "raceDate": "2027-03-21",
+            "targetSec": 6900,
+            "fitness": {
+                "recent": {
+                    "distanceM": 10000.0,
+                    "sec": 3150,
+                    "date": null
+                },
+                "weeklyKm": 30.0,
+                "level": "intermediate"
+            },
+            "strength": true
+        },
+        {
+            "type": "consistency",
+            "id": "c",
+            "role": "side",
+            "name": "4 runs a week",
+            "start": "2026-12-14",
+            "runsPerWeek": 4,
+            "end": null,
+            "level": "intermediate"
+        }
+    ],
+    "log": {
+        "2026-12-15": {
+            "status": "done",
+            "km": 8.2,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2026-12-17": {
+            "status": "done",
+            "km": 6.8,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2026-12-19": {
+            "status": "done",
+            "km": 6.4,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2026-12-20": {
+            "status": "done",
+            "km": 9.3,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2026-12-22": {
+            "status": "skipped",
+            "km": null,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2026-12-24": {
+            "status": "done",
+            "km": 7.6,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2026-12-26": {
+            "status": "done",
+            "km": 7.6,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2026-12-27": {
+            "status": "done",
+            "km": 9.8,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2026-12-29": {
+            "status": "done",
+            "km": 7.7,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2026-12-31": {
+            "status": "done",
+            "km": 8.8,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-02": {
+            "status": "done",
+            "km": 8.6,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-03": {
+            "status": "done",
+            "km": 11.0,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-05": {
+            "status": "done",
+            "km": 7.1,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-07": {
+            "status": "done",
+            "km": 6.9,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-09": {
+            "status": "done",
+            "km": 4.0,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-10": {
+            "status": "done",
+            "km": 9.4,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-12": {
+            "status": "done",
+            "km": 10.6,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-14": {
+            "status": "done",
+            "km": 8.6,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-16": {
+            "status": "done",
+            "km": 8.7,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-17": {
+            "status": "skipped",
+            "km": null,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-19": {
+            "status": "done",
+            "km": 6.3,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-21": {
+            "status": "done",
+            "km": 6.3,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-23": {
+            "status": "done",
+            "km": 4.1,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-24": {
+            "status": "done",
+            "km": 13.7,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-26": {
+            "status": "done",
+            "km": 11.6,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-28": {
+            "status": "done",
+            "km": 9.2,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-30": {
+            "status": "done",
+            "km": 9.8,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-01-31": {
+            "status": "done",
+            "km": 12.7,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        }
+    },
+    "results": {},
+    "breaks": [
+        {
+            "id": "t",
+            "name": "Tokyo",
+            "start": "2027-02-01",
+            "end": "2027-02-07",
+            "mode": "easy_if_possible",
+            "kind": "planned",
+            "reason": "travel"
+        }
+    ],
+    "swaps": [],
+    "checks": {},
+    "hcHidden": [],
+    "training": {
+        "perWeek": 4,
+        "longRunDay": 7
+    },
+    "settings": {
+        "morning": {
+            "on": true,
+            "time": "06:00"
+        },
+        "evening": {
+            "on": true,
+            "time": "20:30"
+        },
+        "theme": "system",
+        "units": "km",
+        "healthConnect": false
+    }
+}

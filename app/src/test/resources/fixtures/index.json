@@ -1,0 +1,30 @@
+{
+    "first_run": {
+        "today": "2026-12-14",
+        "about": "No goals; setup not done"
+    },
+    "fresh_plan": {
+        "today": "2026-12-15",
+        "about": "Half-marathon goal just set; Tuesday of week 1, nothing logged"
+    },
+    "mid_plan": {
+        "today": "2027-01-23",
+        "about": "Saturday of week 6: three lanes, mostly done with a few skips, a flu break behind"
+    },
+    "on_break": {
+        "today": "2027-02-03",
+        "about": "Wednesday in the middle of a planned week away (easy runs if possible)"
+    },
+    "at_risk": {
+        "today": "2027-04-14",
+        "about": "A half target far beyond current fitness and a distance goal that needs unsafe weeks"
+    },
+    "year_of_logs": {
+        "today": "2026-12-12",
+        "about": "A year of history: marathon plan since January, a distance and a habit lane (density and speed)"
+    },
+    "edge_long_text": {
+        "today": "2027-12-31",
+        "about": "Longest realistic names, a leap-day race, a break across New Year"
+    }
+}

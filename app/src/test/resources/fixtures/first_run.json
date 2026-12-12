@@ -1,0 +1,27 @@
+{
+    "schema": 1,
+    "goals": [],
+    "log": {},
+    "results": {},
+    "breaks": [],
+    "swaps": [],
+    "checks": {},
+    "hcHidden": [],
+    "training": {
+        "perWeek": 4,
+        "longRunDay": 7
+    },
+    "settings": {
+        "morning": {
+            "on": true,
+            "time": "06:00"
+        },
+        "evening": {
+            "on": true,
+            "time": "20:30"
+        },
+        "theme": "system",
+        "units": "km",
+        "healthConnect": false
+    }
+}

@@ -1,0 +1,149 @@
+{
+    "schema": 1,
+    "goals": [
+        {
+            "type": "race",
+            "id": "h",
+            "role": "main",
+            "name": "Leap-day half marathon along the Sabarmati riverfront, finally under two hours",
+            "start": "2027-12-06",
+            "distanceM": 21097.5,
+            "raceDate": "2028-02-29",
+            "targetSec": 7140,
+            "fitness": {
+                "recent": {
+                    "distanceM": 5000.0,
+                    "sec": 1660,
+                    "date": null
+                },
+                "weeklyKm": 25.0,
+                "level": "intermediate"
+            },
+            "strength": true
+        },
+        {
+            "type": "volume",
+            "id": "v",
+            "role": "side",
+            "name": "Run the full length of the Ganga, about 2,525 km, over the next twelve months",
+            "start": "2027-12-01",
+            "targetKm": 2525.0,
+            "end": "2028-11-30",
+            "weeklyKm": 25.0
+        },
+        {
+            "type": "consistency",
+            "id": "c",
+            "role": "side",
+            "name": "Six mornings a week before the office, rain or shine",
+            "start": "2027-12-06",
+            "runsPerWeek": 6,
+            "end": null,
+            "level": "intermediate"
+        }
+    ],
+    "log": {
+        "2027-12-07": {
+            "status": "done",
+            "km": 7.7,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-12-09": {
+            "status": "done",
+            "km": 5.2,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-12-11": {
+            "status": "done",
+            "km": 4.9,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-12-12": {
+            "status": "skipped",
+            "km": null,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-12-14": {
+            "status": "done",
+            "km": 7.7,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-12-16": {
+            "status": "done",
+            "km": 5.6,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-12-18": {
+            "status": "done",
+            "km": 5.5,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-12-19": {
+            "status": "done",
+            "km": 8.3,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-12-21": {
+            "status": "done",
+            "km": 7.7,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        },
+        "2027-12-23": {
+            "status": "done",
+            "km": 6.9,
+            "sec": null,
+            "source": "manual",
+            "hcId": null
+        }
+    },
+    "results": {},
+    "breaks": [
+        {
+            "id": "y",
+            "name": "Christmas and New Year with the whole extended family in the hills",
+            "start": "2027-12-24",
+            "end": "2028-01-02",
+            "mode": "easy_if_possible",
+            "kind": "planned",
+            "reason": "travel"
+        }
+    ],
+    "swaps": [],
+    "checks": {},
+    "hcHidden": [],
+    "training": {
+        "perWeek": 4,
+        "longRunDay": 7
+    },
+    "settings": {
+        "morning": {
+            "on": true,
+            "time": "06:00"
+        },
+        "evening": {
+            "on": true,
+            "time": "20:30"
+        },
+        "theme": "system",
+        "units": "km",
+        "healthConnect": false
+    }
+}
