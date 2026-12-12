@@ -99,3 +99,8 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)
 }
+
+// Screenshot baselines are committed (lld/12-ui-testing.md, phase 7). Compare images and the report stay in build/.
+roborazzi {
+    outputDir.set(file("src/test/screenshots"))
+}

@@ -1,0 +1,250 @@
+package app.slothandsteady.shots
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import app.slothandsteady.R
+import app.slothandsteady.engine.Actions
+import app.slothandsteady.engine.AtRisk
+import app.slothandsteady.engine.Day
+import app.slothandsteady.engine.Engine
+import app.slothandsteady.engine.Plan
+import app.slothandsteady.engine.SessionType
+import app.slothandsteady.engine.State
+import app.slothandsteady.engine.Status
+import app.slothandsteady.fixtures.Fixture
+import app.slothandsteady.fixtures.Fixtures
+import app.slothandsteady.ui.components.AdjustmentLine
+import app.slothandsteady.ui.components.AtRiskFlag
+import app.slothandsteady.ui.components.DayChips
+import app.slothandsteady.ui.components.GoalLane
+import app.slothandsteady.ui.components.HistoryLine
+import app.slothandsteady.ui.components.LaneEnd
+import app.slothandsteady.ui.components.PillButton
+import app.slothandsteady.ui.components.SlothMark
+import app.slothandsteady.ui.components.StaggerChart
+import app.slothandsteady.ui.components.StaggerRail
+import app.slothandsteady.ui.forms.DurationInput
+import app.slothandsteady.ui.forms.DurationState
+import app.slothandsteady.ui.theme.SlothTheme
+import app.slothandsteady.ui.today.NowLane
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/**
+ * One image per component with all its states side by side, light and dark (lld/12-ui-testing.md, phase 7).
+ * Each state is captioned, so feedback can name it ("GoalLane sheet, 'at risk': …").
+ * States come from real fixture plans, so every one is something the app can actually show.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w860dp-h2600dp-xhdpi", sdk = [35])
+class ComponentSheetsTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun plan(f: Fixture, state: State = f.state, today: LocalDate = f.today) = Engine.build(state, today)
+    private val mid = Fixtures.named("mid_plan")
+    private val edge = Fixtures.named("edge_long_text")
+    private val risk = Fixtures.named("at_risk")
+    private val fresh = Fixtures.named("fresh_plan")
+    private val brk = Fixtures.named("on_break")
+
+    private fun sheet(name: String, dark: Boolean, font: Font = Font.F100, content: @Composable () -> Unit) {
+        compose.setContent {
+            SlothTheme(dark) {
+                Frame(Width.PHONE, font, fullHeight = false) {
+                    Surface(color = MaterialTheme.colorScheme.background) { Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) { content() } }
+                }
+            }
+        }
+        compose.onNodeWithTag(Shots.FRAME).captureRoboImage(Shots.path("${name}_${themeTag(dark)}_${font.tag}_phone"), roborazziOptions = Shots.options)
+    }
+
+    @Composable private fun Caption(text: String) =
+        Text(text, Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+    // ---------- GoalLane: every kind of standing ----------
+
+    @Composable private fun GoalLanes() {
+        val m = plan(mid); val r = plan(risk); val e = plan(edge)
+        val before = plan(fresh, today = fresh.state.main!!.start.minusDays(2))
+        val week = m.weekOf(mid.today)!!
+        Caption("on schedule (fresh plan)"); GoalLane(1, plan(fresh).standings[0], today = fresh.today)
+        Caption("not started yet"); GoalLane(1, before.standings[0], today = fresh.today)
+        Caption("behind, with this week's chips and a note"); GoalLane(1, m.standings[0], week = week.days, today = mid.today, note = week.note)
+        Caption("ahead (distance)"); GoalLane(2, m.standings[1], today = mid.today)
+        Caption("behind (habit)"); GoalLane(3, m.standings[2], today = mid.today)
+        Caption("at risk, with review"); GoalLane(1, r.standings[0], today = risk.today, onReview = {})
+        Caption("at risk (distance)"); GoalLane(2, r.standings[1], today = risk.today, onReview = {})
+        Caption("goal reached"); GoalLane(2, m.standings[1].copy(figure = "1,000 km", phrase = "Goal reached", context = "Target reached", rail = 0.0, reached = true), today = mid.today)
+        Caption("longest names"); GoalLane(1, e.standings[0], today = edge.today); GoalLane(2, e.standings[1], today = edge.today)
+        LaneEnd()
+    }
+
+    @Test fun goalLaneLight() = sheet("GoalLane_states", false) { GoalLanes() }
+    @Test fun goalLaneDark() = sheet("GoalLane_states", true) { GoalLanes() }
+    @Test fun goalLaneLarge() = sheet("GoalLane_states", false, Font.F130) { GoalLanes() }
+
+    // ---------- NowLane: every state of today ----------
+
+    @Composable private fun NowLanes() {
+        val m = plan(mid)
+        val today = m.day(mid.today)!!
+        fun with(s: Status?) = plan(mid, Actions.setStatus(mid.state, mid.today, s)).day(mid.today)!!
+        val rest = m.weeks.flatMap { it.days }.first { it.session.type == SessionType.REST && !it.date.isBefore(mid.state.main!!.start) }
+        val ill = m.weeks.flatMap { it.days }.first { it.brk != null && it.session.type == SessionType.BREAK }
+        val e = plan(edge)
+        Caption("to do"); NowLane(today, m, {}, {}, {})
+        Caption("done"); NowLane(with(Status.DONE), m, {}, {}, {})
+        Caption("skipped"); NowLane(with(Status.SKIPPED), m, {}, {}, {})
+        Caption("rest day"); NowLane(rest, m, {}, {}, {})
+        Caption("on a break, optional session"); NowLane(e.day(edge.today), e, {}, {}, {})
+        Caption("ill (break added after)"); NowLane(ill, m, {}, {}, {})
+        Caption("nothing planned"); NowLane(null, m, {}, {}, {})
+        Caption("no plan yet"); NowLane(null, Engine.build(State(), mid.today), {}, {}, {})
+        LaneEnd()
+    }
+
+    @Test fun nowLaneLight() = sheet("NowLane_states", false) { NowLanes() }
+    @Test fun nowLaneDark() = sheet("NowLane_states", true) { NowLanes() }
+    @Test fun nowLaneLarge() = sheet("NowLane_states", true, Font.F130) { NowLanes() }
+
+    // ---------- DayChips ----------
+
+    @Composable private fun Chips() {
+        @Composable fun row(label: String, p: Plan, today: LocalDate) {
+            Caption(label); DayChips(p.weekOf(today)!!.days, today, Modifier.padding(horizontal = 16.dp))
+        }
+        row("done, missed, today, upcoming (mid plan)", plan(mid), mid.today)
+        row("break days, some optional runs done (New Year)", plan(edge), edge.today)
+        row("mid-break (Tokyo)", plan(brk), brk.today)
+        row("first week, nothing logged", plan(fresh), fresh.today)
+        row("at risk fixture, this week", plan(risk), risk.today)
+    }
+
+    @Test fun dayChipsLight() = sheet("DayChips_states", false) { Chips() }
+    @Test fun dayChipsDark() = sheet("DayChips_states", true) { Chips() }
+
+    // ---------- StaggerRail ----------
+
+    @Composable private fun Rails() {
+        listOf(-1.0 to "far behind (clamped)", -0.5 to "behind", 0.0 to "on schedule", 0.5 to "ahead", 1.0 to "far ahead (clamped)").forEachIndexed { i, (v, label) ->
+            Caption(label); StaggerRail(v, i + 1, label, Modifier.padding(horizontal = 16.dp))
+        }
+    }
+
+    @Test fun railLight() = sheet("StaggerRail_range", false) { Rails() }
+    @Test fun railDark() = sheet("StaggerRail_range", true) { Rails() }
+
+    // ---------- Buttons ----------
+
+    @Composable private fun Buttons() {
+        Caption("to do: Done and Skip")
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { PillButton("Done", {}, Modifier.weight(1f)); PillButton("Skip", {}, filled = false) }
+        Caption("done: Done and Undo")
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { PillButton("Done", {}, Modifier.weight(1f), done = true); PillButton("Undo", {}, filled = false) }
+        Caption("skipped: Skipped and Undo")
+        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { PillButton("Skipped", {}, Modifier.weight(1f), filled = false); PillButton("Undo", {}, filled = false) }
+        Caption("secondary, full width, 48 dp")
+        PillButton("Add a break", {}, Modifier.fillMaxWidth().padding(horizontal = 16.dp), filled = false, height = 48.dp)
+    }
+
+    @Test fun buttonsLight() = sheet("PillButton_states", false) { Buttons() }
+    @Test fun buttonsDark() = sheet("PillButton_states", true) { Buttons() }
+
+    // ---------- AtRiskFlag and AdjustmentLine ----------
+
+    @Composable private fun Flags() {
+        val r = plan(risk)
+        Caption("at risk, with a review button"); Box(Modifier.padding(horizontal = 16.dp)) { AtRiskFlag(r.standings[0].atRisk!!, onReview = {}) }
+        Caption("at risk, suggestion as text"); Box(Modifier.padding(horizontal = 16.dp)) { AtRiskFlag(r.standings[1].atRisk!!, onReview = null) }
+        Caption("message only"); Box(Modifier.padding(horizontal = 16.dp)) { AtRiskFlag(AtRisk("Race day is in 9 days; the plan has no room to build.", null), onReview = null) }
+        Caption("adjustment lines")
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            listOf(plan(mid).weekOf(mid.today)?.note, plan(edge).weekOf(edge.today)?.note,
+                "Thursday missed. This week holds at 44 km instead of stepping up.", "Eased back after missed sessions.")
+                .filterNotNull().forEach { AdjustmentLine(it) }
+        }
+    }
+
+    @Test fun flagsLight() = sheet("AtRiskFlag_states", false) { Flags() }
+    @Test fun flagsDark() = sheet("AtRiskFlag_states", true) { Flags() }
+
+    // ---------- Progress chart and history ----------
+
+    @Composable private fun Charts() {
+        val m = plan(mid); val y = plan(Fixtures.named("year_of_logs")); val r = plan(risk)
+        Caption("stagger chart, mid plan"); StaggerChart(m.standings, Modifier.padding(16.dp))
+        Caption("stagger chart, at risk"); StaggerChart(r.standings, Modifier.padding(16.dp))
+        Caption("history line, mid plan (main goal)"); HistoryLine(m.standings[0].history, Modifier.padding(horizontal = 16.dp))
+        Caption("history line, a year (last 12 weeks)"); HistoryLine(y.standings[0].history, Modifier.padding(horizontal = 16.dp))
+    }
+
+    @Test fun chartsLight() = sheet("StaggerChart_states", false) { Charts() }
+    @Test fun chartsDark() = sheet("StaggerChart_states", true) { Charts() }
+
+    // ---------- Race-time picker ----------
+
+    @Composable private fun Picker() {
+        Caption("half, 1:55:00"); Box(Modifier.padding(horizontal = 16.dp)) { DurationInput(DurationState(115 * 60), 21_097.5, autoFocus = false) }
+        Caption("5K, 24:30"); Box(Modifier.padding(horizontal = 16.dp)) { DurationInput(DurationState(24 * 60 + 30), 5_000.0, autoFocus = false) }
+        Caption("empty"); Box(Modifier.padding(horizontal = 16.dp)) { DurationInput(DurationState(0), 42_195.0, autoFocus = false) }
+    }
+
+    @Test fun pickerLight() = sheet("DurationInput_states", false) { Picker() }
+    @Test fun pickerDark() = sheet("DurationInput_states", true) { Picker() }
+
+    // ---------- Brand: launcher, themed and notification icons, the mark ----------
+
+    @Composable private fun Brand() {
+        Caption("launcher (adaptive, round mask), clay variant, themed icon, notification")
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            // launchers show the middle 72 dp of the 108 dp adaptive canvas
+            Box(Modifier.size(72.dp).clip(CircleShape).background(Color(0xFFFAFAF8))) {
+                Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.align(Alignment.Center).requiredSize(108.dp))
+            }
+            Box(Modifier.size(72.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFFC2492F)), contentAlignment = Alignment.Center) { SlothMark(60.dp) }
+            Box(Modifier.size(72.dp).clip(CircleShape).background(Color(0xFFDDE5E9))) {
+                Image(painterResource(R.drawable.ic_launcher_monochrome), null, Modifier.align(Alignment.Center).requiredSize(108.dp), colorFilter = ColorFilter.tint(Color(0xFF24424F)))
+            }
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF1B1C1E)), contentAlignment = Alignment.Center) {
+                Image(painterResource(R.drawable.ic_notification), null, Modifier.size(24.dp))
+            }
+        }
+        Caption("the mark at 34 dp (top bar) and the full sloth (welcome)")
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            SlothMark(34.dp); SlothMark(160.dp, full = true)
+        }
+    }
+
+    @Test fun brandLight() = sheet("Brand_icons", false) { Brand() }
+    @Test fun brandDark() = sheet("Brand_icons", true) { Brand() }
+}
