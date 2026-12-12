@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#1B1C1E</color>
+    <color name="widget_lane_line">#333436</color>
+    <color name="widget_future_text">#A19C94</color>
+</resources>

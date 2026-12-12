@@ -1,0 +1,62 @@
+name: Build Sloth and Steady
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Compose 1.13 / core 1.19 compile against API 37.1 (lld/03-architecture.md).
+      - name: Android platform 37.1
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" > /dev/null
+
+      - name: Engine and screenshot tests
+        run: ./gradlew --no-daemon :engine:test :app:testDebugUnitTest
+
+      # The release key lives only in GitHub Secrets (base64 keystore + passwords). Without
+      # them the build still runs but the APK is unsigned and isn't published.
+      - name: Restore release key
+        env:
+          KEYSTORE_B64: ${{ secrets.SAS_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SAS_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build release APK
+        env:
+          SAS_KEYSTORE_PASSWORD: ${{ secrets.SAS_KEYSTORE_PASSWORD }}
+          SAS_KEY_ALIAS: ${{ secrets.SAS_KEY_ALIAS }}
+          SAS_KEY_PASSWORD: ${{ secrets.SAS_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlothAndSteady-apk
+          path: app/build/outputs/apk/release/*.apk
+
+      - name: Publish to Releases
+        if: env.SAS_KEYSTORE_PATH != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk SlothAndSteady.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest SlothAndSteady.apk --title "Sloth and Steady latest build" --notes "Open this page on your phone and tap SlothAndSteady.apk to install."

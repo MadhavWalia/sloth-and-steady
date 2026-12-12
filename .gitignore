@@ -1,0 +1,19 @@
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+# release signing: never commit the keystore or its passwords (lld/03-architecture.md)
+keystore.properties
+*.jks
+*.keystore
+# design workspace
+design/line-art/node_modules/
+# browser automation scratch
+.playwright-mcp/
+# Kotlin compiler caches
+.kotlin/
+# Windows download metadata copied in from /mnt/c
+*:Zone.Identifier
+# Maestro flow screenshots (lld/12-ui-testing.md, phase 8)
+ux-review/latest/

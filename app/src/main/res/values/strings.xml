@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sloth and Steady</string>
+    <string name="widget_description">Today\'s session with one-tap Done, and where each goal stands</string>
+</resources>

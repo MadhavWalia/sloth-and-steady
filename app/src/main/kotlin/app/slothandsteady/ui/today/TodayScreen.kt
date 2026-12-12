@@ -1,0 +1,126 @@
+package app.slothandsteady.ui.today
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.slothandsteady.data.AppModel
+import app.slothandsteady.engine.Actions
+import app.slothandsteady.engine.Day
+import app.slothandsteady.engine.Plan
+import app.slothandsteady.engine.SessionType
+import app.slothandsteady.engine.State
+import app.slothandsteady.engine.Status
+import app.slothandsteady.engine.kmText
+import app.slothandsteady.ui.Fmt
+import app.slothandsteady.ui.components.GoalLane
+import app.slothandsteady.ui.components.LaneEnd
+import app.slothandsteady.ui.components.LaneRow
+import app.slothandsteady.ui.components.PillButton
+import app.slothandsteady.ui.components.SlothMark
+import app.slothandsteady.ui.day.DaySheet
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+@Composable
+fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snackbar: SnackbarHostState, onReviewGoal: () -> Unit = {}) {
+    var sheet by remember { mutableStateOf<Day?>(null) }
+    val scope = rememberCoroutineScope()
+    val day = plan.day(today)
+    val week = plan.weekOf(today)
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
+        TopBar(today)
+        NowLane(day, plan, onOpen = { sheet = it },
+            onDone = { d -> if (!d.done) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm); model.update { Actions.toggleDone(it, d.date) }; if (d.session.readinessCheck && !d.done) sheet = d },
+            onSkip = { d -> model.update { Actions.setStatus(it, d.date, if (d.skipped) null else Status.SKIPPED) } })
+        plan.standings.forEachIndexed { i, s ->
+            val main = i == 0
+            GoalLane(i + 1, s, week = if (main && week != null) week.days else null, today = today,
+                note = if (main) week?.note else null, onReview = onReviewGoal)
+        }
+        LaneEnd()
+        plan.day(today.plusDays(1))?.let { t ->
+            Row(Modifier.fillMaxWidth().clickable { sheet = t }.padding(horizontal = 22.dp, vertical = 16.dp)) {
+                Text("Tomorrow", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(12.dp))
+                Text(t.session.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+    sheet?.let { d -> DaySheet(d, plan, model, today, onDismiss = { sheet = null }) { msg -> scope.launch { snackbar.showSnackbar(msg) } } }
+}
+
+@Composable
+fun TopBar(today: LocalDate) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        SlothMark(34.dp)
+        Spacer(Modifier.width(10.dp))
+        Text("Sloth and Steady", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(Fmt.weekdayDay.format(today), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit, onSkip: (Day) -> Unit) {
+    LaneRow("NOW", if (day != null) Modifier.clickable { onOpen(day) } else Modifier) {
+        Column {
+            if (day == null) {
+                Text(if (plan.weeks.isEmpty()) "No plan yet" else "Nothing planned today", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
+                return@Column
+            }
+            val s = day.session
+            // No label above the title (craft floor); the session's figures sit in one bold row beneath it.
+            Text(s.title, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
+            val minutes = plan.minutesFor(s)
+            val figures = listOfNotNull(
+                plan.paceShort(s).takeIf { it.isNotEmpty() },
+                s.km.takeIf { it > 0 }?.let { "${kmText(it)}\u00A0km" },
+                minutes.takeIf { it > 0 }?.let { if (s.minutes > 0) "$it\u00A0min" else "≈$it\u00A0min" },
+            )
+            // Figures are separated by space, not dots, and each figure's own spaces are non-breaking, so at large
+            // font sizes lines break only between whole figures. One Text (not a FlowRow): the lane measures its
+            // height intrinsically, and a FlowRow under-reports a wrapped height, which crushed the buttons at 1.3×.
+            if (figures.isNotEmpty()) Text(figures.joinToString("   ") { it.replace(' ', '\u00A0') }, Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            // efforts without a pace figure ("Hard uphill effort") say so in words
+            plan.paceFor(s).takeIf { it.isNotEmpty() && plan.paceShort(s).isEmpty() }?.let {
+                Text(it, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (s.detail.isNotEmpty() && s.type in setOf(SessionType.REST, SessionType.BREAK)) {
+                Text(s.detail, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (s.actionable) {
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    when {
+                        day.done -> { PillButton("Done", { onDone(day) }, Modifier.weight(1f), done = true); PillButton("Undo", { onDone(day) }, filled = false) }
+                        day.skipped -> { PillButton("Skipped", { onSkip(day) }, Modifier.weight(1f), filled = false); PillButton("Undo", { onSkip(day) }, filled = false) }
+                        else -> { PillButton("Done", { onDone(day) }, Modifier.weight(1f)); PillButton("Skip", { onSkip(day) }, filled = false) }
+                    }
+                }
+            }
+        }
+    }
+}

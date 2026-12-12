@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Load a State fixture into the DEBUG app on the device (lld/12-ui-testing.md, phases 4 and 6).
+# Usage: tools/seed <fixture-name | path/to/state.json>
+# Fixtures live in app/src/test/resources/fixtures/<name>.json. run-as only works on debuggable
+# builds, so this refuses to touch a release install.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export ADB_SERVER_SOCKET="${ADB_SERVER_SOCKET:-tcp:127.0.0.1:5037}"
+PKG="${SAS_DEBUG_PACKAGE:-app.slothandsteady.debug}"
+[ $# -eq 1 ] || { echo "usage: tools/seed <fixture-name | file.json>" >&2; ls app/src/test/resources/fixtures 2>/dev/null | sed 's/\.json$//;s/^/  /' >&2; exit 2; }
+f="$1"; [ -f "$f" ] || f="app/src/test/resources/fixtures/$1.json"
+[ -f "$f" ] || { echo "no fixture '$1' (looked for $f)" >&2; exit 2; }
+
+if ! adb shell run-as "$PKG" true >/dev/null 2>&1; then
+  echo "refusing: $PKG is not installed as a debuggable build (run ./gradlew :app:installDebug)" >&2; exit 1
+fi
+adb shell am force-stop "$PKG"
+# the app's only data file is files/state.json (StateStore); drop the tmp and backup copies too
+adb shell run-as "$PKG" sh -c "'mkdir -p files && rm -f files/state.json.tmp files/state.json.bak'"
+adb exec-in run-as "$PKG" sh -c 'cat > files/state.json' < "$f"
+echo "seeded $(basename "$f" .json) into $PKG; launch the app to see it"

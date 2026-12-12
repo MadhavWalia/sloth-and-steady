@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Health check for the WSL + Windows emulator setup (lld/12-ui-testing.md, phase 4).
+# Prints ok / FAIL / warn per check; exits non-zero on any FAIL.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+fails=0
+ok()   { printf 'ok    %s\n' "$1"; }
+fail() { printf 'FAIL  %s: %s\n' "$1" "$2"; fails=$((fails + 1)); }
+warn() { printf 'warn  %s: %s\n' "$1" "$2"; }
+
+mode="$(wslinfo --networking-mode 2>/dev/null | tr -d '\r')"
+[ "$mode" = mirrored ] && ok "WSL networking is mirrored" || fail "WSL networking is '$mode'" "set networkingMode=mirrored in C:\\Users\\<you>\\.wslconfig, then wsl --shutdown"
+
+case "$PWD" in /mnt/*) fail "repo is under $PWD" "move it to the Linux filesystem (~/)";; *) ok "repo on the Linux filesystem";; esac
+
+jv="$(java -version 2>&1 | head -1)"
+[[ "$jv" =~ \"(2[1-9]|[3-9][0-9]) ]] && ok "java: $jv" || fail "java: ${jv:-missing}" "AGP 9.5 needs JDK 21; source ~/.zshrc (JAVA_HOME=~/.local/jdk/...)"
+
+if [ -n "${ANDROID_HOME:-}" ] && [ -d "$ANDROID_HOME" ]; then ok "ANDROID_HOME=$ANDROID_HOME"; else fail "ANDROID_HOME" "not set; source ~/.zshrc"; fi
+sdk="$(sed -n 's/^sdk.dir=//p' local.properties 2>/dev/null)"
+case "$sdk" in ""|/mnt/*) fail "local.properties sdk.dir='$sdk'" "point it at the Linux SDK (~/Android/Sdk), never /mnt/c";; *) ok "sdk.dir=$sdk";; esac
+
+[ "${ADB_SERVER_SOCKET:-}" = tcp:127.0.0.1:5037 ] && ok "ADB_SERVER_SOCKET points at the Windows adb server" || fail "ADB_SERVER_SOCKET='${ADB_SERVER_SOCKET:-}'" "export ADB_SERVER_SOCKET=tcp:127.0.0.1:5037 (in ~/.zshrc)"
+
+win_localappdata="$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')"
+WIN_SDK="${WIN_ANDROID_SDK:-$(wslpath "$win_localappdata")/Android/Sdk}"
+lv="$(adb version 2>/dev/null | sed -n 's/^Version //p')"
+wv="$(cd /mnt/c && "$WIN_SDK/platform-tools/adb.exe" version 2>/dev/null | tr -d '\r' | sed -n 's/^Version //p')"
+if [ -z "$wv" ]; then fail "Windows adb" "not found under $WIN_SDK; install Platform-Tools in Android Studio's SDK Manager"
+elif [ "$lv" = "$wv" ]; then ok "adb versions match ($lv)"
+else fail "adb versions differ (WSL $lv, Windows $wv)" "update the older side: SDK Manager on Windows, or sdkmanager 'platform-tools' in WSL"; fi
+
+if adb devices 2>/dev/null | grep -qw 'device$'; then ok "device: $(adb devices | awk '$2=="device"{print $1}' | paste -sd' ')"
+else warn "no device" "tools/emu up (fine if you don't need one right now)"; fi
+
+mv="$(maestro --version 2>/dev/null | tail -1)"
+[ -n "$mv" ] && ok "maestro $mv" || fail "maestro" "not on PATH; source ~/.zshrc (PATH includes ~/.maestro/bin)"
+
+[ "$fails" -eq 0 ] && echo "all checks passed" || echo "$fails check(s) failed"
+exit "$fails"

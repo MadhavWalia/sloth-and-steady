@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Boot / stop an emulator that runs on Windows, from WSL (lld/12-ui-testing.md, phase 4).
+# Usage: tools/emu up [phone|tablet] | down | list
+set -euo pipefail
+export ADB_SERVER_SOCKET="${ADB_SERVER_SOCKET:-tcp:127.0.0.1:5037}"
+
+win_localappdata="$(cd /mnt/c && cmd.exe /c 'echo %LOCALAPPDATA%' 2>/dev/null | tr -d '\r')"
+WIN_SDK="${WIN_ANDROID_SDK:-$(wslpath "$win_localappdata")/Android/Sdk}"
+EMU="$WIN_SDK/emulator/emulator.exe"
+ADB_WIN="$WIN_SDK/platform-tools/adb.exe"
+ADB="${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb"
+win() { (cd /mnt/c && "$@"); }   # Windows exes complain when started from a Linux cwd
+
+case "${1:-up}" in
+  up)
+    avd="${2:-phone}"
+    win "$ADB_WIN" start-server >/dev/null 2>&1   # the one adb server, on Windows
+    if "$ADB" devices | grep -q '^emulator-'; then echo "emulator already running"; exit 0; fi
+    (cd /mnt/c && nohup "$EMU" -avd "$avd" -no-snapshot-save -no-boot-anim >/dev/null 2>&1 &)
+    timeout 240 "$ADB" wait-for-device
+    until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
+    echo "booted $avd"
+    ;;
+  down)
+    # the emulator console wants the auth token in the Windows home folder, so ask Windows adb
+    win "$ADB_WIN" emu kill >/dev/null 2>&1 || true
+    for _ in $(seq 30); do "$ADB" devices | grep -q '^emulator-' || { echo "stopped"; exit 0; }; sleep 1; done
+    echo "emulator still running; close its window" >&2; exit 1
+    ;;
+  list) win "$EMU" -list-avds | tr -d '\r' ;;
+  *) echo "usage: tools/emu up [avd] | down | list" >&2; exit 2 ;;
+esac
