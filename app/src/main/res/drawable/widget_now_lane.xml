@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Today's lane on the infield (D51), top corners rounded (large widget), so it follows the widget's 16 dp corner on every Android version. -->
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><shape android:shape="rectangle"><solid android:color="@color/widget_infield" /><corners android:topLeftRadius="16dp" android:topRightRadius="16dp" /></shape></item>
-    <item android:left="33dp" android:width="2dp" android:gravity="left|fill_vertical">
-        <shape android:shape="rectangle"><solid android:color="@color/widget_infield_line" /></shape>
-    </item>
-</layer-list>

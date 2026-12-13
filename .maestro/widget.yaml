@@ -9,12 +9,13 @@ appId: app.slothandsteady.debug
 - pressKey: Home
 - repeat:
     while:
-      notVisible: "Easy 4.km . 4.strides"
+      notVisible: "Easy run.*"
     times: 4
     commands:
       - swipe:
           direction: LEFT
 - takeScreenshot: widget_on_home
+# the round Done is an icon; its accessibility label is "Done" (and "Undo" once done), which Maestro matches as text
 - tapOn:
     text: "Done"
     index: 0

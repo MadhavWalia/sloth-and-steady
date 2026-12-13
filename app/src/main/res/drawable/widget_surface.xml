@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget surface (D60): one infield field. Android 12+ clips it to the launcher's widget radius; 22 dp (measured from the system weather widget) before that. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_infield" />
+    <corners android:radius="22dp" />
+</shape>

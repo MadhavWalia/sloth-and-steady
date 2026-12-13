@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg">#1B1C1E</color>
-    <color name="widget_lane_line">#333436</color>
     <color name="widget_ink">#F2EFEA</color>
     <color name="widget_infield">#22382A</color>
     <color name="widget_infield_line">#2F4D38</color>
-    <color name="widget_gutter_wash">#241E1D</color>
     <color name="widget_clay">#E0684A</color>
-    <color name="widget_ok_bg">#24342A</color>
     <color name="widget_ok">#8FD19E</color>
 </resources>

@@ -148,7 +148,7 @@ private fun Overview(model: AppModel, state: State, today: LocalDate, onOpenGoal
         SectionTitle("About")
         val version = LocalContext.current.let { runCatching { it.packageManager.getPackageInfo(it.packageName, 0).versionName }.getOrNull() } ?: ""
         Text("Sloth and Steady $version", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-        Text("Paces use Jack Daniels' VDOT formulas. Barlow typeface by The Barlow Project Authors, SIL Open Font License 1.1. Your data stays on this phone.",
+        Text("Paces use Jack Daniels' VDOT formulas. Barlow typeface by The Barlow Project Authors, SIL Open Font License 1.1. Widget icons from Material Symbols by Google, Apache License 2.0. Your data stays on this phone.",
             Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(24.dp))
     }
