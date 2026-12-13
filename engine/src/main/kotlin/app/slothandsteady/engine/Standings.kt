@@ -42,6 +42,8 @@ data class Standing(
     val facts: List<Fact> = emptyList(),
     /** False before the goal's start date: the phrase then says when it starts, in neutral ink. */
     val started: Boolean = true,
+    /** The goal's lap of the looped track (D62); set for every goal by [Standings.of]. */
+    val lap: Lap? = null,
 )
 
 object Standings {
@@ -99,7 +101,7 @@ object Standings {
         is BuildUpGoal -> buildUp(goal, plan, built, today)
         is VolumeGoal -> volume(goal, state, plan, today)
         is ConsistencyGoal -> consistency(goal, state, plan, today)
-    }.let { s ->
+    }.copy(lap = Digest.lap(goal, today)).let { s ->
         // Before its start date a goal can't be ahead, behind or at risk: say when it starts, marker centred.
         if (today.isBefore(goal.start)) s.copy(phrase = startsText(goal.start), rail = 0.0, trend = Trend.ON, atRisk = null, history = emptyList(), started = false) else s
     }
