@@ -50,6 +50,9 @@ import app.slothandsteady.ui.components.PillButton
 import app.slothandsteady.ui.components.SlothMark
 import app.slothandsteady.ui.components.StaggerChart
 import app.slothandsteady.ui.components.StaggerRail
+import app.slothandsteady.ui.components.LoopTrack
+import app.slothandsteady.ui.components.LoopLane
+import app.slothandsteady.ui.components.LoopInfield
 import app.slothandsteady.ui.forms.DurationInput
 import app.slothandsteady.ui.forms.DurationState
 import app.slothandsteady.ui.theme.SlothTheme
@@ -150,6 +153,27 @@ class ComponentSheetsTest {
 
     @Test fun railLight() = sheet("StaggerRail_range", false) { Rails() }
     @Test fun railDark() = sheet("StaggerRail_range", true) { Rails() }
+
+    // ---------- LoopTrack (D62) ----------
+
+    @Composable private fun Loops() {
+        val pad = Modifier.padding(horizontal = 16.dp)
+        Caption("one goal on Today: a little ahead of the today line")
+        LoopTrack(listOf(LoopLane(1, 5 / 14.0, 0.15)), "Lane 1: on schedule", pad, finishLabel = "Race day") { LoopInfield("9", "weeks to race day", "Sun 14 Feb") }
+        Caption("one goal on Goals: large, week marks, start and halfway")
+        LoopTrack(listOf(LoopLane(1, 5 / 14.0, 0.15)), "Lane 1: on schedule", pad, big = true, weeks = 14, startLabel = "Start · race day") { LoopInfield("9", "weeks to race day", "Sun 14 Feb", big = true) }
+        Caption("behind, late in the plan, on the far bend")
+        LoopTrack(listOf(LoopLane(1, 0.72, -0.6)), "Lane 1: 9 days behind", pad, finishLabel = "Race day") { LoopInfield("4", "weeks to race day") }
+        Caption("three goals: staggered today lines, inner lane the main goal")
+        LoopTrack(listOf(LoopLane(1, 5 / 14.0, 0.15), LoopLane(2, 0.22, 0.45), LoopLane(3, 14 / 31.0, -0.5)), "Three goals", pad) { LoopInfield("2 of 3", "going well") }
+        Caption("a month lap (no end date), and a goal in race week")
+        LoopTrack(listOf(LoopLane(1, 0.45, 0.0)), "Lane 1: on schedule", pad) { LoopInfield("17", "days to month end") }
+        LoopTrack(listOf(LoopLane(1, 0.97, 0.0)), "Lane 1: on schedule", pad, finishLabel = "Race day") { LoopInfield("3", "days to race day") }
+    }
+
+    @Test fun loopLight() = sheet("LoopTrack_states", false) { Loops() }
+    @Test fun loopDark() = sheet("LoopTrack_states", true) { Loops() }
+    @Test fun loopLarge() = sheet("LoopTrack_states", false, Font.F200) { Loops() }
 
     // ---------- Buttons ----------
 
