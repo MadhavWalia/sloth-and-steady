@@ -82,6 +82,11 @@ class WidgetScreenshotTest(private val case: Case) {
         private val sizes = listOf("2x1" to TodayWidget.S21, "3x1" to TodayWidget.S31, "4x1" to TodayWidget.S41, "2x2" to TodayWidget.S22,
             "3x2" to TodayWidget.S32, "4x2" to TodayWidget.S42, "4x3" to TodayWidget.S43, "4x4" to TodayWidget.S44)
 
+        private fun dp(w: Int, h: Int) = DpSize(androidx.compose.ui.unit.Dp(w.toFloat()), androidx.compose.ui.unit.Dp(h.toFloat()))
+        // measured from the owner's screenshots (1 dp = 1.53 px there)
+        private val s26 = listOf("2x1" to dp(196, 105), "3x1" to dp(307, 105), "4x1" to dp(420, 105), "2x2" to dp(196, 237),
+            "3x2" to dp(307, 237), "4x2" to dp(420, 237), "4x3" to dp(420, 369), "4x4" to dp(420, 501))
+
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun cases(): List<Case> =
@@ -110,8 +115,12 @@ class WidgetScreenshotTest(private val case: Case) {
                 Case("4x1", TodayWidget.S41, "edge_long_text"),
                 Case("4x4", TodayWidget.S44, "edge_long_text"),
                 Case("4x4", TodayWidget.S44, "year_of_logs", dark = true),
-                // a 4×2 on the Pixel launcher is ~218 dp tall: the taller layout with one goal, not an empty band (D60)
-                Case("4x2-pixel", androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(315f), androidx.compose.ui.unit.Dp(218f)), "mid_plan"),
-            )
+                // a 4×2 on the Pixel launcher is ~218 dp tall: still the 4×2 layout (D61)
+                Case("4x2-pixel", dp(315, 218), "mid_plan"),
+            ) +
+            // the owner's Galaxy S26 Ultra (One UI) gives each cell far more room: every size there, and its rest day
+            // in dark, as on the owner's screenshots; the layout scales up to keep the approved proportions (D61)
+            s26.flatMap { (n, dp) -> listOf(Case("s26-$n", dp, "mid_plan", dark = true), Case("s26-$n", dp, "mid_plan", dark = true, state = "rest", on = SessionType.REST)) } +
+            listOf(Case("s26-4x2", s26.toMap().getValue("4x2"), "mid_plan"), Case("s26-2x1", s26.toMap().getValue("2x1"), "edge_long_text"))
     }
 }

@@ -96,19 +96,26 @@ enum class WidgetShape { S21, S31, S41, S22, S32, S42, S43, S44 }
 
 fun shapeOf(size: DpSize): WidgetShape {
     val w = size.width.value; val h = size.height.value
+    // Launchers differ in how big a cell is (a 4×2 is 313 × 178 dp on one, 420 × 237 on the owner's Galaxy S26 Ultra),
+    // so the width is read against the row's height: the same cells get the same layout on any phone (D61).
     return when {
-        h < 110 -> when { w < 200 -> WidgetShape.S21; w < 290 -> WidgetShape.S31; else -> WidgetShape.S41 }
-        // a 4×2 cell is 178 dp on the owner's launcher but ~218 dp on the Pixel launcher: from 200 dp the taller layout
-        // takes over, with as many goals as fit, so the 4×2 never has an empty band in the middle (D55, D60)
-        h < 200 || w < 220 -> when { w < 200 -> WidgetShape.S22; w < 290 -> WidgetShape.S32; else -> WidgetShape.S42 }
-        h < 320 -> WidgetShape.S43
+        h < 130 -> {
+            val n = w / (h / 67f).coerceIn(1f, 1.35f)
+            when { n < 190 -> WidgetShape.S21; n < 275 -> WidgetShape.S31; else -> WidgetShape.S41 }
+        }
+        w < 220 -> WidgetShape.S22
+        h < 280 -> {
+            val n = w / (h / 178f).coerceIn(1f, 1.35f)
+            when { n < 185 -> WidgetShape.S22; n < 255 -> WidgetShape.S32; else -> WidgetShape.S42 }
+        }
+        h < 430 -> WidgetShape.S43
         else -> WidgetShape.S44
     }
 }
 
 class TodayWidget : GlanceAppWidget() {
     companion object {
-        // the owner's launcher cells, measured from the system weather widget (D60)
+        // the reference cells each layout is drawn for (D60); a bigger cell scales the layout up, to 1.3× (D61)
         val S21 = DpSize(146.dp, 67.dp)
         val S31 = DpSize(230.dp, 67.dp)
         val S41 = DpSize(313.dp, 67.dp)
@@ -245,11 +252,33 @@ private fun WidgetContent(plan: Plan, today: LocalDate) {
 @Composable
 private fun Message(surface: GlanceModifier, text: String) {
     Box(surface.padding(16.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = TextStyle(color = W.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
+        Text(text, style = TextStyle(color = W.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center))
     }
 }
 
 /* ---------- the parts ---------- */
+
+private fun refOf(shape: WidgetShape) = when (shape) {
+    WidgetShape.S21 -> TodayWidget.S21; WidgetShape.S31 -> TodayWidget.S31; WidgetShape.S41 -> TodayWidget.S41
+    WidgetShape.S22 -> TodayWidget.S22; WidgetShape.S32 -> TodayWidget.S32; WidgetShape.S42 -> TodayWidget.S42
+    WidgetShape.S43 -> TodayWidget.S43; WidgetShape.S44 -> TodayWidget.S44
+}
+
+/**
+ * How much bigger than its reference cell the widget really is. Launchers on less dense screens give a widget far
+ * more room (the owner's Galaxy S26 Ultra: a 2×1 is 196 × 105 dp, not 146 × 67), and the system widgets grow into it;
+ * so does ours, the whole layout by the same factor, to 1.3×, so it keeps the approved proportions (D61).
+ */
+private class Z(val k: Float) {
+    fun d(v: Int): Dp = (v * k).dp
+    fun d(v: Float): Dp = (v * k).dp
+    fun t(v: Int): Float = v * k
+}
+
+private fun zOf(size: DpSize, shape: WidgetShape): Z {
+    val ref = refOf(shape)
+    return Z(minOf(size.width / ref.width, size.height / ref.height).coerceIn(1f, 1.3f))
+}
 
 /** The session icon in our green on a tinted disc: the shape tells the type, the colour keeps its meaning (D60). */
 @Composable
@@ -267,14 +296,44 @@ private fun Hero(v: TodayView, px: Float, maxWidth: Dp) {
     Image(ImageProvider(bmp), v.hero, GlanceModifier.width(w.dp).height(h.dp), colorFilter = ColorFilter.tint(W.ink))
 }
 
+/** A line of text in Barlow, drawn once (see [textBitmap]); [width] is what it takes, so the next piece can follow it. */
+private class Line(val text: String, val bmp: Bitmap, val width: Dp, val height: Dp)
+
+private fun line(ctx: Context, text: String, sp: Float, bold: Boolean, maxWidth: Dp): Line {
+    val (bmp, w, h) = textBitmap(ctx, text, sp, bold, maxWidth.value)
+    return Line(text, bmp, w.dp, h.dp)
+}
+
+/** Shows a [Line] at its own size. [top] goes on a wrapper: padding on the image itself would shrink the text to fit. */
 @Composable
-private fun Name(v: TodayView, size: Int = 15, top: Dp = 5.dp) =
-    Text(v.name, GlanceModifier.padding(top = top), maxLines = 1,
-        style = TextStyle(color = if (v.done) W.good else W.ink, fontSize = size.sp, fontWeight = FontWeight.Medium))
+private fun Show(l: Line, color: androidx.glance.unit.ColorProvider, top: Dp = 0.dp) {
+    val img = @Composable { Image(ImageProvider(l.bmp), l.text, GlanceModifier.width(l.width).height(l.height), colorFilter = ColorFilter.tint(color)) }
+    if (top > 0.dp) Box(GlanceModifier.padding(top = top)) { img() } else img()
+}
+
+/** The session's name (semibold) and, when there's room on the same line or below, its detail (regular, muted). */
+@Composable
+private fun Name(v: TodayView, sp: Float, maxWidth: Dp, top: Dp) {
+    val ctx = LocalContext.current
+    Show(line(ctx, v.name, sp, true, maxWidth), if (v.done) W.good else W.ink, top)
+}
 
 @Composable
-private fun Detail(v: TodayView) {
-    if (v.detail.isNotEmpty()) Text(v.detail, GlanceModifier.padding(top = 1.dp), maxLines = 1, style = TextStyle(color = W.sub, fontSize = 14.sp))
+private fun Detail(v: TodayView, sp: Float, maxWidth: Dp) {
+    if (v.detail.isEmpty()) return
+    Show(line(LocalContext.current, v.detail, sp, false, maxWidth), W.sub, 1.dp)
+}
+
+/** "Easy run · 6:24–7:02 /km" on one line: the name keeps what it needs, the detail takes the rest. */
+@Composable
+private fun NameAndDetail(v: TodayView, sp: Float, maxWidth: Dp, top: Dp) {
+    val ctx = LocalContext.current
+    val name = line(ctx, v.name, sp, true, maxWidth)
+    Row(GlanceModifier.padding(top = top), verticalAlignment = Alignment.CenterVertically) {
+        Show(name, if (v.done) W.good else W.ink)
+        val left = maxWidth - name.width
+        if (v.detail.isNotEmpty() && left > 48.dp) Show(line(ctx, " · ${v.detail}", sp, false, left), W.sub)
+    }
 }
 
 /**
@@ -282,54 +341,46 @@ private fun Detail(v: TodayView) {
  * (made in the app) an outlined Undo. Nothing on rest and break days. 48 dp or more, as everywhere (D52).
  */
 @Composable
-private fun Action(v: TodayView, d: Dp, label: Boolean) {
+private fun Action(v: TodayView, d: Dp, label: Boolean, z: Z) {
     val date = v.date ?: return
+    val ctx = LocalContext.current
     val params = actionParametersOf(TodayWidget.dateKey to date.toString())
     when {
-        v.canDo -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(GlanceModifier.size(d).background(ImageProvider(R.drawable.widget_done)).clickable(actionRunCallback<ToggleDoneAction>(params)),
-                contentAlignment = Alignment.Center) {
-                Image(ImageProvider(R.drawable.ic_check), "Done", GlanceModifier.size(d * 0.5f), colorFilter = ColorFilter.tint(W.onClay))
+        v.canDo || v.done -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(GlanceModifier.size(d).background(ImageProvider(if (v.done) R.drawable.widget_done_ring else R.drawable.widget_done))
+                .clickable(actionRunCallback<ToggleDoneAction>(params)), contentAlignment = Alignment.Center) {
+                Image(ImageProvider(R.drawable.ic_check), if (v.done) "Undo" else "Done", GlanceModifier.size(d * 0.5f),
+                    colorFilter = ColorFilter.tint(if (v.done) W.good else W.onClay))
             }
-            if (label) Text("Done", GlanceModifier.padding(top = 3.dp), style = TextStyle(color = W.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium))
+            if (label) Show(line(ctx, if (v.done) "Undo" else "Done", z.t(12), true, d * 2), W.ink, 3.dp)
         }
-        v.done -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(GlanceModifier.size(d).background(ImageProvider(R.drawable.widget_done_ring)).clickable(actionRunCallback<ToggleDoneAction>(params)),
-                contentAlignment = Alignment.Center) {
-                Image(ImageProvider(R.drawable.ic_check), "Undo", GlanceModifier.size(d * 0.5f), colorFilter = ColorFilter.tint(W.good))
-            }
-            if (label) Text("Undo", GlanceModifier.padding(top = 3.dp), style = TextStyle(color = W.ink, fontSize = 12.sp, fontWeight = FontWeight.Medium))
-        }
-        v.skipped -> Box(GlanceModifier.width(72.dp).height(48.dp).background(ImageProvider(R.drawable.widget_pill_outline))
+        v.skipped -> Box(GlanceModifier.width(z.d(72)).height(d).background(ImageProvider(R.drawable.widget_pill_outline))
             .clickable(actionRunCallback<SkipAction>(params)), contentAlignment = Alignment.Center) {
-            Text("Undo", style = TextStyle(color = W.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+            Show(line(ctx, "Undo", z.t(14), true, z.d(64)), W.ink)
         }
     }
 }
 
-private fun actionWidth(v: TodayView, d: Dp): Dp = when { v.canDo || v.done -> d; v.skipped -> 72.dp; else -> 0.dp }
+private fun actionWidth(v: TodayView, d: Dp, z: Z): Dp = when { v.canDo || v.done -> d; v.skipped -> z.d(72); else -> 0.dp }
 
 /** A goal: name and its one coloured phrase, then its track band. */
 @Composable
-private fun GoalLine(st: Standing, number: Int?, width: Dp) {
+private fun GoalLine(st: Standing, number: Int?, width: Dp, z: Z) {
+    val ctx = LocalContext.current
+    val phrase = line(ctx, st.phrase + if (st.atRisk != null) " · at risk" else "", z.t(14), true, width * 0.6f)
+    val icon = if (st.atRisk != null) z.d(18) else 0.dp
     Column(GlanceModifier.fillMaxWidth()) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(st.name, GlanceModifier.defaultWeight(), maxLines = 1, style = TextStyle(color = W.ink, fontSize = 14.sp))
-            Phrase(st)
+            Show(line(ctx, st.name, z.t(14), false, width - phrase.width - icon - z.d(8)), W.ink)
+            Spacer(GlanceModifier.defaultWeight())
+            if (st.atRisk != null) {
+                Image(ImageProvider(R.drawable.ic_warning), null, GlanceModifier.size(z.d(14)), colorFilter = ColorFilter.tint(phraseColor(st)))
+                Spacer(GlanceModifier.width(4.dp))
+            }
+            Show(phrase, phraseColor(st))
         }
-        Spacer(GlanceModifier.height(4.dp))
-        Rail(st, number, width)
-    }
-}
-
-/** The goal's one signal, coloured like the app (D51): green going well, ink behind, amber with a symbol at risk. */
-@Composable
-private fun Phrase(st: Standing, size: Int = 14) {
-    val color = phraseColor(st)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        if (st.atRisk != null) { Image(ImageProvider(R.drawable.ic_warning), null, GlanceModifier.size(13.dp), colorFilter = ColorFilter.tint(color)); Spacer(GlanceModifier.width(4.dp)) }
-        Text(st.phrase + if (st.atRisk != null) " · at risk" else "", maxLines = 1,
-            style = TextStyle(color = color, fontSize = size.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End))
+        Spacer(GlanceModifier.height(z.d(6)))
+        Rail(st, number, width, z.k)
     }
 }
 
@@ -340,98 +391,110 @@ private fun phraseColor(st: Standing) = when {
     else -> W.ink
 }
 
-/* ---------- the layouts ---------- */
+/* ---------- the layouts (as approved in design/ui-refresh/widgets-a.html, scaled by Z) ---------- */
 
 /** 2×1, 3×1, 4×1: a pill. Icon and run; Done from 3×1; the main goal's phrase at 4×1. */
 @Composable
 private fun OneRow(surface: GlanceModifier, plan: Plan, v: TodayView, shape: WidgetShape, size: DpSize) {
+    val z = zOf(size, shape)
+    val ctx = LocalContext.current
     val withAction = shape != WidgetShape.S21
     val goal = plan.standings.firstOrNull()?.takeIf { shape == WidgetShape.S41 }
-    val goalWidth = 104.dp
-    Row(surface.padding(start = 12.dp, end = if (withAction) 10.dp else 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Disc(v.icon, 40.dp)
-        Spacer(GlanceModifier.width(10.dp))
-        val heroMax = size.width - 12.dp - 40.dp - 10.dp - (if (withAction) actionWidth(v, 48.dp) + 10.dp else 16.dp) - (if (goal != null) goalWidth + 8.dp else 0.dp)
+    val disc = z.d(40); val act = z.d(48); val gap = z.d(10)
+    val start = z.d(12); val end = if (withAction) z.d(10) else z.d(16)
+    val goalWidth = z.d(104)
+    val textMax = size.width - start - disc - gap - end - (if (withAction) actionWidth(v, act, z) + gap else 0.dp) -
+        (if (goal != null) goalWidth + gap else 0.dp)
+    Row(surface.padding(start = start, end = end), verticalAlignment = Alignment.CenterVertically) {
+        Disc(v.icon, disc)
+        Spacer(GlanceModifier.width(gap))
         Column(GlanceModifier.defaultWeight()) {
-            Hero(v, 28f, heroMax)
-            Name(v, 13, top = 3.dp)
+            Hero(v, (if (shape == WidgetShape.S21) 26f else 28f) * z.k, textMax)
+            Name(v, z.t(13), textMax, top = z.d(3))
         }
         goal?.let { st ->
+            Spacer(GlanceModifier.width(gap))
             Column(GlanceModifier.width(goalWidth), horizontalAlignment = Alignment.End) {
-                Text(st.name, maxLines = 1, style = TextStyle(color = W.sub, fontSize = 13.sp, textAlign = TextAlign.End))
-                Text(st.phrase, maxLines = 1, style = TextStyle(color = phraseColor(st), fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End))
+                Show(line(ctx, st.name, z.t(13), false, goalWidth), W.sub)
+                Show(line(ctx, st.phrase, z.t(13), true, goalWidth), phraseColor(st))
             }
-            Spacer(GlanceModifier.width(8.dp))
         }
-        if (withAction) Action(v, 48.dp, label = false)
+        if (withAction) { Spacer(GlanceModifier.width(gap)); Action(v, act, label = false, z = z) }
     }
 }
 
 /** 2×2 and 3×2: icon and Done at the top, the figure and name at the bottom, like the weather widget's square. */
 @Composable
 private fun Square(surface: GlanceModifier, v: TodayView, shape: WidgetShape, size: DpSize) {
+    val z = zOf(size, shape)
     val wide = shape == WidgetShape.S32
-    Column(surface.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
+    val textMax = size.width - z.d(32)
+    Column(surface.padding(start = z.d(16), end = z.d(16), top = z.d(14), bottom = z.d(16))) {
         Row(GlanceModifier.fillMaxWidth()) {
-            Disc(v.icon, 44.dp)
+            Disc(v.icon, z.d(44))
             Spacer(GlanceModifier.defaultWeight())
-            Action(v, if (wide) 52.dp else 48.dp, label = wide)
+            Action(v, z.d(if (wide) 52 else 48), label = wide, z = z)
         }
         Spacer(GlanceModifier.defaultWeight())
-        Hero(v, if (wide) 40f else 36f, size.width - 32.dp)
-        Name(v)
-        if (wide) Detail(v)
+        Hero(v, (if (wide) 40f else 36f) * z.k, textMax)
+        Name(v, z.t(15), textMax, top = z.d(5))
+        if (wide) Detail(v, z.t(14), textMax)
     }
 }
 
 /** 4×2: the run and Done on top (name and pace on one line), the main goal on its band at the bottom. */
 @Composable
 private fun Wide(surface: GlanceModifier, plan: Plan, v: TodayView, size: DpSize) {
-    Column(surface.padding(16.dp)) {
+    val z = zOf(size, WidgetShape.S42)
+    val disc = z.d(44); val act = z.d(52)
+    val textMax = size.width - z.d(32) - disc - z.d(12) - actionWidth(v, act, z) - z.d(8)
+    Column(surface.padding(z.d(16))) {
         Row(GlanceModifier.fillMaxWidth()) {
-            Disc(v.icon, 44.dp)
-            Spacer(GlanceModifier.width(12.dp))
+            Disc(v.icon, disc)
+            Spacer(GlanceModifier.width(z.d(12)))
             Column(GlanceModifier.defaultWeight()) {
-                Hero(v, 40f, size.width - 32.dp - 56.dp - actionWidth(v, 52.dp) - 12.dp)
-                Row(GlanceModifier.padding(top = 6.dp)) {
-                    Text(v.name, maxLines = 1, style = TextStyle(color = if (v.done) W.good else W.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium))
-                    if (v.detail.isNotEmpty()) Text(" · ${v.detail}", maxLines = 1, style = TextStyle(color = W.sub, fontSize = 14.sp))
-                }
+                Hero(v, 40f * z.k, textMax)
+                NameAndDetail(v, z.t(14), textMax, top = z.d(6))
             }
-            Action(v, 52.dp, label = false)
+            Action(v, act, label = false, z = z)
         }
         Spacer(GlanceModifier.defaultWeight())
-        plan.standings.firstOrNull()?.let { GoalLine(it, null, size.width - 32.dp) }
+        plan.standings.firstOrNull()?.let { GoalLine(it, null, size.width - z.d(32), z) }
     }
 }
 
 /** 4×3 and 4×4: the run and a labelled Done, then two or three goals on their bands, then tomorrow. */
 @Composable
 private fun Tall(surface: GlanceModifier, plan: Plan, v: TodayView, today: LocalDate, shape: WidgetShape, size: DpSize) {
+    val z = zOf(size, shape)
+    val ctx = LocalContext.current
     val big = shape == WidgetShape.S44
-    // whole goals only: the run takes ~140 dp, a goal ~62 dp; at least one, at most three
-    val goals = plan.standings.take(((size.height.value - 140) / 62).toInt().coerceIn(1, 3))
-    Column(surface.padding(16.dp)) {
+    // whole goals only: the run takes ~140 dp, a goal ~62 dp (before scaling); at least one, at most three
+    val goals = plan.standings.take(((size.height.value / z.k - 140) / 62).toInt().coerceIn(1, 3))
+    val disc = z.d(44); val act = z.d(56)
+    val textMax = size.width - z.d(32) - disc - z.d(12) - actionWidth(v, act, z) - z.d(8)
+    Column(surface.padding(z.d(16))) {
         Row(GlanceModifier.fillMaxWidth()) {
-            Disc(v.icon, 44.dp)
-            Spacer(GlanceModifier.width(12.dp))
+            Disc(v.icon, disc)
+            Spacer(GlanceModifier.width(z.d(12)))
             Column(GlanceModifier.defaultWeight()) {
-                Hero(v, if (big) 52f else 48f, size.width - 32.dp - 56.dp - actionWidth(v, 56.dp) - 12.dp)
-                Name(v)
-                Detail(v)
+                Hero(v, (if (big) 52f else 48f) * z.k, textMax)
+                Name(v, z.t(15), textMax, top = z.d(5))
+                Detail(v, z.t(14), textMax)
             }
-            Action(v, 56.dp, label = true)
+            Action(v, act, label = true, z = z)
         }
         // the goals share the room that's left, evenly, so no strip is empty at the bottom (D55)
         Column(GlanceModifier.fillMaxWidth().defaultWeight()) {
             goals.forEachIndexed { i, st ->
                 Spacer(GlanceModifier.defaultWeight())
-                GoalLine(st, if (plan.standings.size > 1) i + 1 else null, size.width - 32.dp)
+                GoalLine(st, if (plan.standings.size > 1) i + 1 else null, size.width - z.d(32), z)
             }
             Spacer(GlanceModifier.defaultWeight())
         }
-        plan.day(today.plusDays(1))?.takeIf { v.date != null }?.let {
-            Text("Tomorrow · ${it.session.title}", maxLines = 1, style = TextStyle(color = W.sub, fontSize = 14.sp))
+        // tomorrow, unless the name above already says it (a rest day)
+        plan.day(today.plusDays(1))?.takeIf { v.date != null && !v.name.startsWith("Tomorrow") }?.let {
+            Show(line(ctx, "Tomorrow · ${it.session.title}", z.t(14), false, size.width - z.d(32)), W.sub)
         }
     }
 }
@@ -468,17 +531,37 @@ private fun heroBitmap(ctx: Context, text: String, word: Boolean, px: Float, max
     return Triple(bmp, w / d, h / d)
 }
 
+/** Body text in Barlow (semibold or regular) as a white bitmap, tinted in place; cut with an ellipsis past [maxWidthDp]. */
+private fun textBitmap(ctx: Context, text: String, sp: Float, bold: Boolean, maxWidthDp: Float): Triple<Bitmap, Float, Float> {
+    val d = ctx.resources.displayMetrics.density
+    // follow the phone's font size, as Text would, but only so far: the widget's box doesn't grow with it
+    val scale = ctx.resources.configuration.fontScale.coerceIn(1f, 1.3f)
+    val p = paint().apply {
+        typeface = if (bold) font(ctx, R.font.barlow_semibold, Typeface.BOLD) else font(ctx, R.font.barlow_regular, Typeface.NORMAL)
+        textSize = sp * scale * d
+    }
+    val fit = maxWidthDp.coerceAtLeast(24f) * d
+    var shown = text
+    while (p.measureText(shown) > fit && shown.length > 2) shown = shown.removeSuffix("…").dropLast(1).trimEnd() + "…"
+    val fm = p.fontMetrics
+    val w = kotlin.math.ceil(p.measureText(shown)).toInt().coerceAtLeast(1)
+    val h = kotlin.math.ceil(fm.descent - fm.ascent).toInt().coerceAtLeast(1)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    Canvas(bmp).drawText(shown, 0f, -fm.ascent, p)
+    return Triple(bmp, w / d, h / d)
+}
+
 /**
  * The stagger rail on its track band (D51), as tinted bitmap layers (tinting keeps day and night colours with the
  * launcher): the band, its white lane lines, the ink tick and marker, and the numeral when there are several goals.
  */
 @Composable
-private fun Rail(st: Standing, number: Int?, width: Dp) {
+private fun Rail(st: Standing, number: Int?, width: Dp, k: Float = 1f) {
     val ctx = LocalContext.current
-    val d = ctx.resources.displayMetrics.density
-    val wPx = (width.value.coerceAtLeast(80f) * d).toInt()
+    val d = ctx.resources.displayMetrics.density * k   // the rail's own unit: one dp, scaled with the layout
+    val wPx = (width.value.coerceAtLeast(80f) * ctx.resources.displayMetrics.density).toInt()
     val hPx = (22 * d).toInt()
-    val full = GlanceModifier.fillMaxWidth().height(22.dp)
+    val full = GlanceModifier.fillMaxWidth().height((22 * k).dp)
     Box(full) {
         Image(ImageProvider(band(wPx, hPx, d)), "${st.name}: ${st.phrase}", full, colorFilter = ColorFilter.tint(W.track))
         Image(ImageProvider(bandLines(wPx, hPx, d)), null, full, colorFilter = ColorFilter.tint(W.trackLine))

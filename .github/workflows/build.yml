@@ -143,6 +143,10 @@ jobs:
           SAS_BUILD_NUMBER: ${{ github.run_number }}
         run: ./gradlew --no-daemon :app:assembleRelease
 
+      # R8 can strip what only reflection uses; v0.1.5's widget Done did nothing because of it (D61)
+      - name: Check the shrunk APK
+        run: tools/check-release
+
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:

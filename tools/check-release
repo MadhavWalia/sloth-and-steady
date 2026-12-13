@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Checks a shrunk (release) APK for things R8 can break that no debug test sees (D61):
+# every widget tap handler (Glance ActionCallback) must keep its no-arg constructor, which Glance calls by reflection.
+# Usage: tools/check-release [path/to/app-release.apk]
+set -euo pipefail
+apk="${1:-app/build/outputs/apk/release/app-release.apk}"
+bt="$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/ | sort -V | tail -1)"
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+unzip -q -o "$apk" 'classes*.dex' -d "$tmp"
+fail=0
+for cls in ToggleDoneAction SkipAction; do
+  found=0
+  for dex in "$tmp"/classes*.dex; do
+    out="$("$bt/dexdump" "$dex" | awk -v c="'Lapp/slothandsteady/widget/$cls;'" '
+      $0 ~ "Class descriptor" { inside = ($4 == c) }
+      inside && /name          : .<init>./ { print "ctor" }
+      inside && $0 ~ "Class descriptor" { print "class" }')"
+    [[ "$out" == *class* ]] || continue
+    found=1
+    if [[ "$out" == *ctor* ]]; then echo "ok    $cls keeps its constructor"; else echo "FAIL  $cls has no constructor: the widget can't run it"; fail=1; fi
+  done
+  [[ $found == 1 ]] || { echo "FAIL  $cls missing from the APK"; fail=1; }
+done
+exit $fail
