@@ -120,6 +120,8 @@ class ComponentSheetsTest {
 
     // ---------- NowLane: every state of today ----------
 
+    // every lane gets the fixture's today: the real clock must never reach a screenshot (a rest day on the
+    // plan's first day showed its reason only when CI ran on that date)
     @Composable private fun NowLanes() {
         val m = plan(mid)
         val today = m.day(mid.today)!!
@@ -127,12 +129,12 @@ class ComponentSheetsTest {
         val rest = m.weeks.flatMap { it.days }.first { it.session.type == SessionType.REST && !it.date.isBefore(mid.state.main!!.start) }
         val ill = m.weeks.flatMap { it.days }.first { it.brk != null && it.session.type == SessionType.BREAK }
         val e = plan(edge)
-        Caption("to do, with How to run it (D64)"); NowLane(today, m, {}, {}, {}, onHowTo = {})
-        Caption("done"); NowLane(with(Status.DONE), m, {}, {}, {})
-        Caption("skipped"); NowLane(with(Status.SKIPPED), m, {}, {}, {})
-        Caption("rest day"); NowLane(rest, m, {}, {}, {})
-        Caption("on a break, optional session"); NowLane(e.day(edge.today), e, {}, {}, {})
-        Caption("ill (break added after)"); NowLane(ill, m, {}, {}, {})
+        Caption("to do, with How to run it (D64)"); NowLane(today, m, {}, {}, {}, today = mid.today, onHowTo = {})
+        Caption("done"); NowLane(with(Status.DONE), m, {}, {}, {}, today = mid.today)
+        Caption("skipped"); NowLane(with(Status.SKIPPED), m, {}, {}, {}, today = mid.today)
+        Caption("rest day"); NowLane(rest, m, {}, {}, {}, today = mid.today)
+        Caption("on a break, optional session"); NowLane(e.day(edge.today), e, {}, {}, {}, today = edge.today)
+        Caption("ill (break added after)"); NowLane(ill, m, {}, {}, {}, today = mid.today)
         Caption("nothing planned"); NowLane(null, m, {}, {}, {}, today = mid.today)
         Caption("before the plan starts"); NowLane(null, plan(fresh, today = fresh.state.main!!.start.minusDays(2)), {}, {}, {}, today = fresh.state.main!!.start.minusDays(2))
         Caption("no plan yet"); NowLane(null, Engine.build(State(), mid.today), {}, {}, {}, today = mid.today)
