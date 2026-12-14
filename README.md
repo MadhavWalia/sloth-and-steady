@@ -36,4 +36,13 @@ Android 8.0 or newer. Health Connect import needs Android 9 or newer, plus the H
 
 ## For developers
 
-Everything decided and planned is in [`lld/`](lld/README.md). Building and testing are in [`lld/10-tooling.md`](lld/10-tooling.md). The previous app, Sub4, is kept for reference in `legacy/sub4/`.
+Kotlin and Jetpack Compose, with a Glance home-screen widget. `:engine` is pure Kotlin (the planning logic, no Android imports); `:app` is the Android app.
+
+```bash
+./gradlew :engine:test                  # engine unit tests
+./gradlew :app:verifyRoborazziDebug     # screenshot tests against the baselines in app/src/test/screenshots/
+./gradlew :app:installDebug             # debug build (app.slothandsteady.debug), installs beside a release build
+tools/flows                             # Maestro flows in .maestro/ on a running emulator
+```
+
+Needs JDK 21 and the Android SDK. CI (`.github/workflows/build.yml`) runs the checks and the flows on every push, and publishes a signed release from `main`.

@@ -17,3 +17,15 @@ design/line-art/node_modules/
 *:Zone.Identifier
 # Maestro flow screenshots (lld/12-ui-testing.md, phase 8)
 ux-review/latest/
+# Kept locally, not in the repo: AI assistant tooling and settings
+CLAUDE.md
+.claude/
+.mcp.json
+.impeccable/
+PRODUCT.md
+# Kept locally, not in the repo: design docs, mockups, reviews and the old prototype
+DESIGN.md
+lld/
+design/
+ux-review/
+legacy/
