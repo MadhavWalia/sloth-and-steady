@@ -17,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import app.slothandsteady.ui.components.LoopTrack
+import app.slothandsteady.ui.components.LoopLane
+import app.slothandsteady.ui.components.LoopInfield
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -48,7 +51,17 @@ import java.time.LocalDate
 fun GoalsScreen(plan: Plan, state: State, today: LocalDate, onOpen: (String) -> Unit, selected: String? = null) {
     Column(Modifier.testTag("GoalsScreen").fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
         ScreenTitle("Goals")
-        if (plan.standings.isNotEmpty()) StaggerChart(plan.standings, Modifier.padding(start = 22.dp, end = 22.dp, bottom = 16.dp))
+        // every goal on one oval, a lane each, inner lane the main goal; each lane's flag is where that goal should be today (D62)
+        val onLoop = plan.standings.take(3)
+        if (onLoop.isNotEmpty()) {
+            val good = plan.standings.count { it.atRisk == null && (it.reached || it.trend != app.slothandsteady.engine.Trend.BEHIND) }
+            LoopTrack(onLoop.mapIndexed { i, s -> LoopLane(i + 1, s.lap?.at ?: 0.0, s.rail) },
+                onLoop.mapIndexed { i, s -> "Lane ${i + 1}, ${s.name}: ${s.phrase}" }.joinToString(". "), Modifier.padding(horizontal = 10.dp)) {
+                LoopInfield("$good of ${plan.standings.size}", "going well")
+            }
+            Text("Each lane is one goal's whole plan; its flag is where that goal should be today.",
+                Modifier.padding(start = 22.dp, end = 22.dp, bottom = 14.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         plan.standings.forEachIndexed { i, s ->
             LaneRow("${i + 1}", Modifier.clickable(onClickLabel = "Open details") { onOpen(s.goalId) }, tag = "GoalRow-${i + 1}",
                 background = if (s.goalId == selected) Sloth.colors.infield else Color.Transparent) {
@@ -69,7 +82,7 @@ fun GoalsScreen(plan: Plan, state: State, today: LocalDate, onOpen: (String) -> 
 
 /** "3 of 4 runs · 21 km", the break if there was one, and what's next. Nothing when there's no finished week yet. */
 @Composable
-private fun LastWeek(plan: Plan, state: State, today: LocalDate) {
+internal fun LastWeek(plan: Plan, state: State, today: LocalDate) {
     val week = plan.weekOf(today.minusDays(7)) ?: return
     val runs = week.days.filter { it.original.isRun && it.brk == null }
     val ran = runs.count { Engine.counts(it) }

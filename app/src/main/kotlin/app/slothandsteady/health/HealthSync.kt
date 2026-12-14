@@ -106,7 +106,7 @@ class HealthRationaleActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            SlothTheme {
+            SlothTheme(app.slothandsteady.ui.theme.isDark(app.slothandsteady.SlothApp.model.state.value.settings.theme)) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.safeDrawingPadding().padding(22.dp)) {
                         Text("How Sloth and Steady uses Health Connect", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)

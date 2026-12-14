@@ -5,12 +5,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -85,14 +84,16 @@ fun LoopTrack(
         val t by animateFloatAsState((l.lap + l.rail.coerceIn(-1.0, 1.0) * SPAN).toFloat(), tween(300, easing = FastOutSlowInEasing), label = "loop-${l.number}")
         t
     }
-    BoxWithConstraints(modifier.testTag("LoopTrack").fillMaxWidth().semantics { contentDescription = description }) {
-        val n = max(1, lanes.size)
-        val band = lane * n
-        val r0 = min(if (big) 92.dp.value else 74.dp.value, maxWidth.value * 0.2f).dp       // centre radius of the inner lane
-        val top = 28.dp                                                                         // room for the pennants
-        val bottom = if (finishLabel != null || startLabel != null) 44.dp else 22.dp
-        val height = top + (r0 + band - lane / 2) * 2 + bottom
-        val g = Geo(maxWidth, r0, lane, band, top)
+    // No BoxWithConstraints: lanes measure their height intrinsically, so the track's height can't depend on its
+    // width. The radius is fixed; the straights take whatever width is left.
+    val n = max(1, lanes.size)
+    val band = lane * n
+    val r0 = if (big) 92.dp else if (n > 1) 64.dp else 74.dp                                  // centre radius of the inner lane
+    val top = 28.dp                                                                             // room for the pennants
+    val bottom = if (finishLabel != null || startLabel != null) 44.dp else 22.dp
+    val g = Geo(r0, lane, band, top)
+    val height = top + g.outer * 2 + bottom
+    Box(modifier.testTag("LoopTrack").fillMaxWidth().height(height).semantics { contentDescription = description }) {
         Canvas(Modifier.fillMaxWidth().height(height)) {
             val gp = g.px(this)
             // the band: one terracotta loop under every lane, then its lane lines (edges inset, one between lanes)
@@ -120,7 +121,10 @@ fun LoopTrack(
             for (i in 0 until rows) for (j in 0 until 3) if ((i + j) % 2 == 1) drawRect(ground, Offset(fx - 1.5f * q + j * q, y0 + i * q), Size(q, q))
             drawCircle(ink, 4.dp.toPx(), Offset(fx, y0 - 8.dp.toPx()))
             drawCircle(ink, 4.dp.toPx(), Offset(fx, y1 + 8.dp.toPx()))
-            val under = listOfNotNull(startLabel?.takeIf { weeks > 0 }, finishLabel).firstOrNull()
+            // the label under the gantry, unless a today line is right by it (the first and last days of a plan): the
+            // pennant would sit on the words, and the infield's countdown already says it
+            val nearGantry = lanes.any { l -> minOf(l.lap, 1 - l.lap) < 0.05 }
+            val under = listOfNotNull(startLabel?.takeIf { weeks > 0 }, finishLabel).firstOrNull()?.takeIf { !nearGantry }
             if (under != null) label(measurer, under, Offset(fx, y1 + 28.dp.toPx()), small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), ink)
             // each goal: its today line with a pennant, then its marker
             lanes.forEachIndexed { i, l ->
@@ -135,23 +139,32 @@ fun LoopTrack(
             }
         }
         // the infield: whatever the caller puts there, centred inside the inner edge
-        Box(Modifier.offset(g.infieldX, g.infieldY).size(g.infieldW, g.infieldH), contentAlignment = Alignment.Center) { infield() }
+        Box(Modifier.fillMaxWidth().padding(start = g.infieldSide, end = g.infieldSide, top = g.infieldY).height(g.infieldH),
+            contentAlignment = Alignment.Center) {
+            // the infield is a fixed space: its text grows with the font only to 1.3× (the description reads it all)
+            val d = LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(d.density, d.fontScale.coerceAtMost(1.3f))) { infield() }
+        }
     }
 }
 
 /** How far a full "ahead" (+1) puts the marker past the today line, in laps. */
 private const val SPAN = 0.075
 
-private class Geo(val width: Dp, val r0: Dp, val lane: Dp, val band: Dp, val top: Dp) {
+private class Geo(val r0: Dp, val lane: Dp, val band: Dp, val top: Dp) {
     val inner = r0 - lane / 2
     val outer = r0 + band - lane / 2
-    val L = width - (outer + 12.dp) * 2                                  // the straights take the rest of the width
     val cy = top + outer
-    val infieldX = width / 2 - L / 2 - inner + lane * 0.6f
+    /** From each side to the infield: the margin, the band, and a little air inside the inner edge. */
+    val infieldSide = 12.dp + (outer - inner) + lane * 0.6f
     val infieldY = cy - inner + lane / 2
-    val infieldW = L + (inner - lane * 0.6f) * 2
     val infieldH = (inner - lane / 2) * 2
-    fun px(d: DrawScope) = with(d) { GeoPx(width.toPx() / 2, cy.toPx(), L.toPx(), r0.toPx(), lane.toPx(), band.toPx(), inner.toPx(), outer.toPx()) }
+    fun px(d: DrawScope) = with(d) {
+        val w = size.width
+        // the straights take the rest of the width, up to a real track's proportions (wide screens centre the oval)
+        val L = (w - (outer + 12.dp).toPx() * 2).coerceIn(0f, r0.toPx() * 2.6f)
+        GeoPx(w / 2, cy.toPx(), L, r0.toPx(), lane.toPx(), band.toPx(), inner.toPx(), outer.toPx())
+    }
 }
 
 private class Pt(val x: Float, val y: Float, val nx: Float, val ny: Float) { val o get() = Offset(x, y) }

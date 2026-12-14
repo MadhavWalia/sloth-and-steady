@@ -59,16 +59,12 @@ fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, sna
         NowLane(day, plan, onOpen = { sheet = it },
             onDone = { d -> if (!d.done) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm); model.update { Actions.toggleDone(it, d.date) }; if (d.session.readinessCheck && !d.done) sheet = d },
             onSkip = { d -> model.update { Actions.setStatus(it, d.date, if (d.skipped) null else Status.SKIPPED) } }, today = today)
-        // each goal: name, track band, one coloured phrase; the lane opens the goal's detail (D50)
-        plan.standings.forEachIndexed { i, s -> GoalLane(i + 1, s, onClick = { onOpenGoal(s.goalId) }) }
+        // one goal: its lane carries the looped track and three facts (D62); more goals: name, rail, phrase (D50)
+        if (plan.standings.size == 1) plan.standings[0].let { s -> OneGoalLane(s, plan, today) { onOpenGoal(s.goalId) } }
+        else plan.standings.forEachIndexed { i, s -> GoalLane(i + 1, s, onClick = { onOpenGoal(s.goalId) }) }
         LaneEnd()
-        plan.day(today.plusDays(1))?.let { t ->
-            Row(Modifier.testTag("TomorrowRow").fillMaxWidth().clickable { sheet = t }.padding(horizontal = 22.dp, vertical = 16.dp)) {
-                Text("Tomorrow", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(12.dp))
-                Text(t.session.title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-            }
-        }
+        // then Tomorrow with its figures, This week in words, and the last run (D62)
+        TodayRows(plan, state, today) { sheet = it }
     }
     sheet?.let { d -> DaySheet(d, plan, model, today, onDismiss = { sheet = null }) { msg -> scope.launch { snackbar.showSnackbar(msg) } } }
 }
@@ -87,7 +83,9 @@ fun TopBar(today: LocalDate) {
 fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit, onSkip: (Day) -> Unit, today: LocalDate = LocalDate.now()) {
     // today sits on the infield (D51); the NOW label is green, Done stays clay (act now)
     val x = app.slothandsteady.ui.theme.Sloth.colors
-    LaneRow("NOW", if (day != null) Modifier.clickable { onOpen(day) } else Modifier, tag = "NowLane", gutterColor = x.good, background = x.infield, gutterCentered = true) {
+    LaneRow("NOW", if (day != null) Modifier.clickable { onOpen(day) } else Modifier, tag = "NowLane", gutterColor = x.good, background = x.infield,
+        // centred like the widget (D55), except in a strength day's tall lane, where NOW stays beside the title
+        gutterCentered = day?.session?.let { it.type == SessionType.STRENGTH && it.strength != null } != true) {
         Column {
             if (day == null) {
                 Text(when {
@@ -101,7 +99,7 @@ fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit,
             // No label above the title (craft floor); the session's figures sit in one bold row beneath it.
             Text(s.title, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
             val minutes = plan.minutesFor(s)
-            val figures = listOfNotNull(
+            val figures = if (s.type == SessionType.STRENGTH) strengthFigures(s) else listOfNotNull(
                 plan.paceShort(s).takeIf { it.isNotEmpty() },
                 s.km.takeIf { it > 0 }?.let { "${kmText(it)}\u00A0km" },
                 minutes.takeIf { it > 0 }?.let { if (s.minutes > 0) "$it\u00A0min" else "≈$it\u00A0min" },
@@ -122,6 +120,15 @@ fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit,
             }
             if (s.detail.isNotEmpty() && s.type in setOf(SessionType.REST, SessionType.BREAK)) {
                 Text(s.detail, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = x.infieldMuted)
+            }
+            // a rest day says why, in one line from the sessions around it (D62)
+            if (day.date == today) app.slothandsteady.engine.Digest.restReason(plan, today)?.let {
+                Text(it, Modifier.testTag("RestReason").padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge, color = x.infieldMuted)
+            }
+            // a strength day carries its routine, so it can be followed from Today (D62)
+            if (s.type == SessionType.STRENGTH && s.strength != null) {
+                StrengthRoutine(s)
+                strengthCoaching(s)?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = x.infieldMuted) }
             }
             if (s.actionable) {
                 app.slothandsteady.ui.components.ButtonRow(Modifier.padding(top = 16.dp)) {

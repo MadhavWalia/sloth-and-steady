@@ -73,6 +73,10 @@ object Sloth {
     val colors: SlothColors @Composable @ReadOnlyComposable get() = LocalSloth.current
 }
 
+/** Dark or light for the Appearance setting (D62): "system" follows the phone, "light" and "dark" are fixed. */
+@Composable
+fun isDark(theme: String): Boolean = when (theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
+
 @Composable
 fun SlothTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalSloth provides if (dark) DarkExtra else LightExtra) {

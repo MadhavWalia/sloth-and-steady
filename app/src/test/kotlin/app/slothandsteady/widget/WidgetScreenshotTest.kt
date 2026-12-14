@@ -117,6 +117,8 @@ class WidgetScreenshotTest(private val case: Case) {
                 Case("4x4", TodayWidget.S44, "year_of_logs", dark = true),
                 // a 4×2 on the Pixel launcher is ~218 dp tall: still the 4×2 layout (D61)
                 Case("4x2-pixel", dp(315, 218), "mid_plan"),
+                // the Appearance setting fixes the widget's theme whatever the phone's is (D62): dark on a light phone
+                Case("4x2", TodayWidget.S42, "mid_plan", state = "appearance-dark", mutate = { it.copy(settings = it.settings.copy(theme = "dark")) }),
             ) +
             // the owner's Galaxy S26 Ultra (One UI) gives each cell far more room: every size there, and its rest day
             // in dark, as on the owner's screenshots; the layout scales up to keep the approved proportions (D61)

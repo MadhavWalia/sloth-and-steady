@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -77,19 +78,47 @@ fun PlanScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snac
                     IconButton({ index++ }, Modifier.testTag("NextWeekButton"), enabled = index < plan.weeks.size) { Icon(painterResource(R.drawable.ic_chevron_right), "Next week") }
                 }
                 // two facts; the phase only when it changes the week (taper, race week), D50
-                val phase = w.label?.takeIf { it == "Race week" } ?: w.phase.label.takeIf { w.phase == app.slothandsteady.engine.Phase.TAPER }
-                Text(listOfNotNull("Week ${w.index}\u00A0of ${plan.weeks.size}", phase, "${kmText(w.plannedKm)}\u00A0km".takeIf { w.plannedKm > 0 }).joinToString(" · "),
+                Text(weekFacts(w, plan),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         // a control names its action: on its own, "This week" read as a heading over the week it isn't (D58)
         if (index != current) app.slothandsteady.ui.components.TextAction("Go to this week", { index = current }, Modifier.padding(start = 62.dp))
+        // the shape of the whole plan; tap a week to open it (D62)
+        PlanProfile(plan, current, index, today, { index = it }, Modifier.drawTopLine().padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 14.dp))
         w.note?.let { AdjustmentLine(it, Modifier.padding(horizontal = 22.dp).padding(bottom = 8.dp)) }
         w.days.forEach { d -> DayRow(d, plan, today) { sheet = d } }
+        // the list carries on into the next two weeks instead of stopping at Sunday (D62)
+        plan.weeks.drop(index).take(2).forEach { next ->
+            WeekHeader(next, plan, today)
+            next.days.forEach { d -> DayRow(d, plan, today) { sheet = d } }
+        }
         LaneEnd()
         Spacer(Modifier.padding(bottom = 24.dp))
     }
     sheet?.let { d -> DaySheet(d, plan, model, today, onDismiss = { sheet = null }) { msg -> scope.launch { snackbar.showSnackbar(msg) } } }
+}
+
+/** A following week's header in the scrolling list: its number, dates and facts, without the arrows. */
+@Composable
+private fun WeekHeader(w: app.slothandsteady.engine.Week, plan: Plan, today: LocalDate) {
+    LaneRow("${w.index}", tag = "WeekHeader-${w.index}") {
+        Column {
+            Text(Fmt.range(w.monday, w.monday.plusDays(6), today), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(weekFacts(w, plan), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+private fun weekFacts(w: app.slothandsteady.engine.Week, plan: Plan): String {
+    val phase = w.label?.takeIf { it == "Race week" } ?: w.phase.label.takeIf { w.phase == app.slothandsteady.engine.Phase.TAPER }
+    return listOfNotNull("Week ${w.index}\u00A0of ${plan.weeks.size}", phase, "${kmText(w.plannedKm)}\u00A0km".takeIf { w.plannedKm > 0 }).joinToString(" · ")
+}
+
+@Composable
+private fun Modifier.drawTopLine(): Modifier {
+    val c = MaterialTheme.colorScheme.outlineVariant
+    return this.then(Modifier.drawBehind { drawRect(c, size = size.copy(height = 2.dp.toPx())) })
 }
 
 @Composable

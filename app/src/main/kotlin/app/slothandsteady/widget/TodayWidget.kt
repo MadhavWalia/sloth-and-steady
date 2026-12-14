@@ -77,17 +77,33 @@ import java.util.Locale
 
 // Colour roles from lld/06-design-system.md as day/night pairs, so the widget follows the system theme.
 // Glance can't read the Compose theme, so these mirror ui/theme/Theme.kt: change both together.
+/**
+ * The widget's colours, day and night. [theme] is the app's Appearance setting (D62): "system" lets the launcher pick
+ * by the phone's dark theme; "light" or "dark" fixes one set. Drawn surfaces are tinted with these too, so a fixed
+ * theme holds even where a drawable would follow the system.
+ */
 private object W {
-    val paper = ColorProvider(Color(0xFFFAFAF8), Color(0xFF1B1C1E))
-    val ink = ColorProvider(Color(0xFF1E1F22), Color(0xFFF2EFEA))
-    val sub = ColorProvider(Color(0xFF55695A), Color(0xFFA3BBA8))           // secondary text, tinted from the infield
-    val clay = ColorProvider(Color(0xFFC2492F), Color(0xFFE0684A))
-    val onClay = ColorProvider(Color(0xFFFFFFFF), Color(0xFF1B1C1E))
-    val good = ColorProvider(Color(0xFF2F6B3F), Color(0xFF8FD19E))
-    val track = ColorProvider(Color(0xFFDD9077), Color(0xFF7E3E30))
-    val trackLine = ColorProvider(Color(0xFFFFFFFF), Color(0xFFC98B78))
-    val amber = ColorProvider(Color(0xFF8A5A12), Color(0xFFE3A740))
+    @Volatile var theme: String = "system"
+    private fun cp(day: Long, night: Long) = when (theme) {
+        "light" -> androidx.glance.unit.ColorProvider(Color(day))
+        "dark" -> androidx.glance.unit.ColorProvider(Color(night))
+        else -> ColorProvider(Color(day), Color(night))
+    }
+    val paper get() = cp(0xFFFAFAF8, 0xFF1B1C1E)
+    val ink get() = cp(0xFF1E1F22, 0xFFF2EFEA)
+    val sub get() = cp(0xFF55695A, 0xFFA3BBA8)            // secondary text, tinted from the infield
+    val clay get() = cp(0xFFC2492F, 0xFFE0684A)
+    val onClay get() = cp(0xFFFFFFFF, 0xFF1B1C1E)
+    val good get() = cp(0xFF2F6B3F, 0xFF8FD19E)
+    val track get() = cp(0xFFDD9077, 0xFF7E3E30)
+    val trackLine get() = cp(0xFFFFFFFF, 0xFFC98B78)
+    val amber get() = cp(0xFF8A5A12, 0xFFE3A740)
+    val infield get() = cp(0xFFE6F0E3, 0xFF22382A)
+    val infieldLine get() = cp(0xFFC9DCC6, 0xFF2F4D38)
 }
+
+private fun bg(res: Int, tint: androidx.glance.unit.ColorProvider) =
+    GlanceModifier.background(ImageProvider(res), androidx.glance.layout.ContentScale.FillBounds, ColorFilter.tint(tint))
 
 private val DM = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
@@ -139,6 +155,7 @@ class TodayWidget : GlanceAppWidget() {
             val state by SlothApp.model.state.collectAsState()
             val today = SlothApp.today()
             val plan = androidx.compose.runtime.remember(state, today) { SlothApp.model.plan(today) }
+            W.theme = state.settings.theme
             WidgetContent(plan, today)
         }
     }
@@ -230,7 +247,7 @@ private fun WidgetContent(plan: Plan, today: LocalDate) {
     // One surface. Two-row and taller sizes take the launcher's widget radius, like the system widgets; one-row sizes
     // are pills. The drawables give the same shapes before Android 12, which ignores cornerRadius.
     val surface = GlanceModifier.fillMaxSize()
-        .background(ImageProvider(if (pill) R.drawable.widget_surface_pill else R.drawable.widget_surface))
+        .then(bg(if (pill) R.drawable.widget_surface_pill else R.drawable.widget_surface, W.infield))
         .let { if (pill) it.cornerRadius(size.height / 2) else it.cornerRadius(android.R.dimen.system_app_widget_background_radius) }
         .clickable(actionStartActivity<MainActivity>())
     val day = plan.day(today)
@@ -283,7 +300,7 @@ private fun zOf(size: DpSize, shape: WidgetShape): Z {
 /** The session icon in our green on a tinted disc: the shape tells the type, the colour keeps its meaning (D60). */
 @Composable
 private fun Disc(icon: Int, d: Dp) {
-    Box(GlanceModifier.size(d).background(ImageProvider(R.drawable.widget_disc)), contentAlignment = Alignment.Center) {
+    Box(GlanceModifier.size(d).then(bg(R.drawable.widget_disc, W.infieldLine)), contentAlignment = Alignment.Center) {
         Image(ImageProvider(icon), null, GlanceModifier.size(d * 0.6f), colorFilter = ColorFilter.tint(W.good))
     }
 }
@@ -347,15 +364,18 @@ private fun Action(v: TodayView, d: Dp, label: Boolean, z: Z) {
     val params = actionParametersOf(TodayWidget.dateKey to date.toString())
     when {
         v.canDo || v.done -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(GlanceModifier.size(d).background(ImageProvider(if (v.done) R.drawable.widget_done_ring else R.drawable.widget_done))
+            // the filled Done takes a tinted background; the ring is a tinted bitmap under the check, since tinting a
+            // stroked shape drawable fills it
+            Box(GlanceModifier.size(d).then(if (v.done) GlanceModifier else bg(R.drawable.widget_done, W.clay))
                 .clickable(actionRunCallback<ToggleDoneAction>(params)), contentAlignment = Alignment.Center) {
+                if (v.done) Image(ImageProvider(outline(ctx, d.value, d.value, 2f)), null, GlanceModifier.size(d), colorFilter = ColorFilter.tint(W.good))
                 Image(ImageProvider(R.drawable.ic_check), if (v.done) "Undo" else "Done", GlanceModifier.size(d * 0.5f),
                     colorFilter = ColorFilter.tint(if (v.done) W.good else W.onClay))
             }
             if (label) Show(line(ctx, if (v.done) "Undo" else "Done", z.t(12), true, d * 2), W.ink, 3.dp)
         }
-        v.skipped -> Box(GlanceModifier.width(z.d(72)).height(d).background(ImageProvider(R.drawable.widget_pill_outline))
-            .clickable(actionRunCallback<SkipAction>(params)), contentAlignment = Alignment.Center) {
+        v.skipped -> Box(GlanceModifier.width(z.d(72)).height(d).clickable(actionRunCallback<SkipAction>(params)), contentAlignment = Alignment.Center) {
+            Image(ImageProvider(outline(ctx, z.d(72).value, d.value, 1.5f)), null, GlanceModifier.fillMaxSize(), colorFilter = ColorFilter.tint(W.ink))
             Show(line(ctx, "Undo", z.t(14), true, z.d(64)), W.ink)
         }
     }
@@ -549,6 +569,18 @@ private fun textBitmap(ctx: Context, text: String, sp: Float, bold: Boolean, max
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
     Canvas(bmp).drawText(shown, 0f, -fm.ascent, p)
     return Triple(bmp, w / d, h / d)
+}
+
+/** A white stroked pill (a circle when square) of [wDp] × [hDp], to tint in place: the Done ring and the Undo outline. */
+private fun outline(ctx: Context, wDp: Float, hDp: Float, strokeDp: Float): Bitmap {
+    val d = ctx.resources.displayMetrics.density
+    val w = (wDp * d).toInt().coerceAtLeast(1); val h = (hDp * d).toInt().coerceAtLeast(1)
+    val sw = strokeDp * d
+    return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b ->
+        val p = paint().apply { style = Paint.Style.STROKE; strokeWidth = sw }
+        val c = Canvas(b)
+        if (w == h) c.drawCircle(w / 2f, h / 2f, (w - sw) / 2f, p) else c.drawRoundRect(sw / 2, sw / 2, w - sw / 2, h - sw / 2, h / 2f, h / 2f, p)
+    }
 }
 
 /**

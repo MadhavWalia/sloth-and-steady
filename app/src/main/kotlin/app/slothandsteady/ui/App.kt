@@ -118,15 +118,18 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
             }
             // on wide screens the lanes stop at a readable 720 dp, centred
             Box(Modifier.weight(1f).fillMaxSize().then(if (wide) Modifier.navigationBarsPadding() else Modifier), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
-              Box(Modifier.widthIn(max = if (twoPane && tab == Tab.GOALS) 1200.dp else 720.dp)) {
+              // one goal: Goals is that goal, so no list and no list-detail (D62)
+              val oneGoal = plan.standings.size == 1
+              Box(Modifier.widthIn(max = if (twoPane && tab == Tab.GOALS && !oneGoal) 1200.dp else 720.dp)) {
                 // fade-through between destinations (Material motion); instant with Remove animations
                 val goal = openGoal
-                androidx.compose.animation.Crossfade(tab to (goal != null && !(twoPane && tab == Tab.GOALS)), label = "tab") { (current, detail) ->
+                androidx.compose.animation.Crossfade(tab to (goal != null && !(twoPane && tab == Tab.GOALS && !oneGoal)), label = "tab") { (current, detail) ->
                     if (detail && goal != null) GoalDetailScreen(model, plan, state, today, goal, onBack = { openGoal = null })
                     else when (current) {
                         Tab.TODAY -> TodayScreen(model, plan, state, today, snackbar) { open(it) }
                         Tab.PLAN -> PlanScreen(model, plan, state, today, snackbar)
-                        Tab.GOALS -> if (twoPane) androidx.compose.foundation.layout.Row {
+                        Tab.GOALS -> if (oneGoal) GoalDetailScreen(model, plan, state, today, plan.standings[0].goalId, onBack = { tab = Tab.TODAY }, showBack = false, asGoalsTab = true)
+                        else if (twoPane) androidx.compose.foundation.layout.Row {
                             Box(Modifier.weight(0.42f)) { GoalsScreen(plan, state, today, { openGoal = it }, selected = goal ?: plan.standings.firstOrNull()?.goalId) }
                             Box(Modifier.weight(0.58f)) {
                                 (goal ?: plan.standings.firstOrNull()?.goalId)?.let { GoalDetailScreen(model, plan, state, today, it, onBack = { openGoal = null }, showBack = false) }

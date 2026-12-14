@@ -3,11 +3,15 @@ package app.slothandsteady.shots
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.slothandsteady.data.AppModel
 import app.slothandsteady.data.StateStore
 import app.slothandsteady.engine.Actions
 import app.slothandsteady.engine.State
 import app.slothandsteady.engine.Status
+import java.time.LocalDate
+import app.slothandsteady.engine.Engine
+import app.slothandsteady.engine.SessionType
 import app.slothandsteady.fixtures.Fixtures
 import app.slothandsteady.ui.AppRoot
 import app.slothandsteady.ui.Tab
@@ -35,6 +39,8 @@ class ScreenMatrixTest(private val case: Case) {
     class Case(
         val subject: String, val fixture: String, val dark: Boolean = false, val font: Font = Font.F100, val width: Width = Width.PHONE,
         val state: String = fixture, val mutate: (State) -> State = { it }, val steps: List<String> = emptyList(),
+        /** Another "today" than the fixture's, picked from the plan (a rest day, a strength day). */
+        val at: ((State, LocalDate) -> LocalDate)? = null,
     ) {
         val name = "${subject}_${state}_${themeTag(dark)}_${font.tag}_${width.tag}"
         override fun toString() = name
@@ -43,14 +49,25 @@ class ScreenMatrixTest(private val case: Case) {
     @Test fun shot() {
         val f = Fixtures.named(case.fixture)
         val state = case.mutate(f.state)
-        val model = AppModel(StateStore(tmp.root).also { it.save(state) }) { f.today }
+        val today = case.at?.invoke(state, f.today) ?: f.today
+        val model = AppModel(StateStore(tmp.root).also { it.save(state) }) { today }
         val tab = when (case.subject) { "plan" -> Tab.PLAN; "goals" -> Tab.GOALS; "you" -> Tab.YOU; else -> Tab.TODAY }
-        compose.setContent { SlothTheme(case.dark) { Frame(case.width, case.font) { AppRoot(model, f.today, tab) } } }
-        case.steps.forEach { compose.onNodeWithTag(it).performClick(); compose.waitForIdle() }
+        compose.setContent { SlothTheme(case.dark) { Frame(case.width, case.font) { AppRoot(model, today, tab) } } }
+        // a step is a tag to tap, or "scroll:<tag>" to bring a tagged element on screen
+        case.steps.forEach { st ->
+            if (st.startsWith("scroll:")) compose.onNodeWithTag(st.removePrefix("scroll:")).performScrollTo() else compose.onNodeWithTag(st).performClick()
+            compose.waitForIdle()
+        }
         compose.onNodeWithTag(Shots.FRAME).captureRoboImage(Shots.path(case.name), roborazziOptions = Shots.options)
     }
 
     companion object {
+        /** mid_plan with its main goal only: the one-goal screens (D62). */
+        private val oneGoal: (State) -> State = { s -> s.copy(goals = listOfNotNull(s.main)) }
+        /** The first day from the fixture's today whose session is [type], not on a break. */
+        private fun first(type: SessionType): (State, LocalDate) -> LocalDate = { s, t ->
+            Engine.build(s, t).weeks.flatMap { it.days }.first { !it.date.isBefore(t) && it.session.type == type && it.brk == null }.date
+        }
         private val all = listOf("fresh_plan", "mid_plan", "on_break", "at_risk", "year_of_logs", "edge_long_text")
         private val P = Width.PHONE; private val S = Width.SMALL; private val T = Width.TABLET
 
@@ -71,6 +88,14 @@ class ScreenMatrixTest(private val case: Case) {
             Case("today", "mid_plan", dark = true, width = T),
             Case("today", "mid_plan", state = "mid_plan-done", mutate = { s -> Actions.setStatus(s, Fixtures.named("mid_plan").today, Status.DONE, 4.2, 1610) }),
             Case("today", "mid_plan", state = "mid_plan-skipped", dark = true, mutate = { s -> Actions.setStatus(s, Fixtures.named("mid_plan").today, Status.SKIPPED) }),
+            // one goal (D62): the looped track, three facts, Tomorrow, This week, Last run; on a run, rest and strength day
+            Case("today", "mid_plan", state = "one-goal", mutate = oneGoal),
+            Case("today", "mid_plan", state = "one-goal", dark = true, mutate = oneGoal),
+            Case("today", "mid_plan", state = "one-goal-rest", mutate = oneGoal, at = first(SessionType.REST)),
+            Case("today", "mid_plan", state = "one-goal-rest", dark = true, mutate = oneGoal, at = first(SessionType.REST)),
+            Case("today", "mid_plan", state = "one-goal-strength", mutate = oneGoal, at = first(SessionType.STRENGTH)),
+            Case("today", "mid_plan", state = "one-goal-strength", font = Font.F200, width = S, mutate = oneGoal, at = first(SessionType.STRENGTH)),
+            Case("today", "mid_plan", state = "one-goal", width = T, mutate = oneGoal),
         )) + screen("plan", listOf(
             Case("plan", "mid_plan", dark = true),
             Case("plan", "mid_plan", font = Font.F130),
@@ -79,12 +104,20 @@ class ScreenMatrixTest(private val case: Case) {
             Case("plan", "mid_plan", width = T),
             // another week's page: the way back is a named action (D58)
             Case("plan", "on_break", state = "on_break-next-week", steps = listOf("NextWeekButton")),
+            // one goal: the plan's shape under the week, and the list running on into the next weeks (D62)
+            Case("plan", "mid_plan", state = "one-goal", mutate = oneGoal),
+            Case("plan", "mid_plan", state = "one-goal", dark = true, mutate = oneGoal),
         )) + screen("goals", listOf(
             Case("goals", "mid_plan", dark = true),
             Case("goals", "year_of_logs", dark = true),
             Case("goals", "mid_plan", font = Font.F130),
             Case("goals", "mid_plan", font = Font.F200, width = S),
             Case("goals", "mid_plan", width = T),
+            // one goal: Goals opens straight onto it, the large lap with week marks (D62)
+            Case("goals", "mid_plan", state = "one-goal", mutate = oneGoal),
+            Case("goals", "mid_plan", state = "one-goal", dark = true, mutate = oneGoal),
+            Case("goals", "mid_plan", state = "one-goal", font = Font.F200, width = S, mutate = oneGoal),
+            Case("goals", "mid_plan", state = "one-goal", width = T, mutate = oneGoal),
         )) + listOf(
             // goal detail, opened the way a person does: tap the lane on Today
             Case("goal", "mid_plan", state = "mid_plan-race", steps = listOf("GoalLane-1")),
@@ -104,6 +137,8 @@ class ScreenMatrixTest(private val case: Case) {
             Case("you", "on_break"),
             Case("you", "edge_long_text"),
             Case("you", "mid_plan", width = T),
+            // Appearance (D62): Dark picked; the app follows it
+            Case("you", "mid_plan", state = "appearance-dark", dark = true, mutate = { it.copy(settings = it.settings.copy(theme = "dark")) }, steps = listOf("scroll:AppearanceHint")),
         ) + listOf(
             Case("setup", "first_run", state = "welcome"),
             Case("setup", "first_run", state = "welcome", dark = true),

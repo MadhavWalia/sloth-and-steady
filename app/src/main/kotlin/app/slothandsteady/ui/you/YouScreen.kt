@@ -144,6 +144,17 @@ private fun Overview(model: AppModel, state: State, today: LocalDate, onOpenGoal
     ReminderRow("Evening check-in", "Done or skipped?", state.settings.evening) { r -> model.update { Actions.setSettings(it, it.settings.copy(evening = r)) } }
     LaneEnd()
     Column(Modifier.padding(horizontal = 22.dp)) {
+        // System, Light or Dark; System on a new install. The app and the widget follow it (D62).
+        SectionTitle("Appearance")
+        val theme = state.settings.theme.takeIf { it in setOf("light", "dark") } ?: "system"
+        app.slothandsteady.ui.forms.Chips(listOf("system", "light", "dark"), theme, { it.replaceFirstChar { c -> c.uppercase() } }) { t ->
+            model.update { Actions.setSettings(it, it.settings.copy(theme = t)) }
+        }
+        Text(when (theme) {
+            "light" -> "Always light, whatever the phone is set to. The widget follows it too."
+            "dark" -> "Always dark, whatever the phone is set to. The widget follows it too."
+            else -> "Follows your phone's dark theme setting. The widget follows it too."
+        }, Modifier.testTag("AppearanceHint").padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         youExtras(model, state)
         SectionTitle("About")
         val version = LocalContext.current.let { runCatching { it.packageManager.getPackageInfo(it.packageName, 0).versionName }.getOrNull() } ?: ""

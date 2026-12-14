@@ -25,6 +25,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.draw.drawBehind
+import app.slothandsteady.ui.components.LoopTrack
+import app.slothandsteady.ui.components.LoopLane
+import app.slothandsteady.ui.components.LoopInfield
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -71,7 +77,9 @@ private sealed interface Mode {
  * on You (D52). Opened from a Today lane, the Goals list, or You.
  */
 @Composable
-fun GoalDetailScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, goalId: String, onBack: () -> Unit, showBack: Boolean = true) {
+fun GoalDetailScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, goalId: String, onBack: () -> Unit, showBack: Boolean = true,
+                     /** The Goals tab itself, when there is only one goal (D62): titled "Goals", with last week at the end. */
+                     asGoalsTab: Boolean = false) {
     val goal = state.goals.firstOrNull { it.id == goalId }
     val index = state.goals.indexOfFirst { it.id == goalId }
     val s = plan.standing(goalId)
@@ -80,9 +88,12 @@ fun GoalDetailScreen(model: AppModel, plan: Plan, state: State, today: LocalDate
     var confirmRemove by remember { mutableStateOf(false) }
     BackHandler(enabled = mode != Mode.View) { mode = Mode.View }
     val number = index + 1
+    val lineColor = MaterialTheme.colorScheme.outlineVariant
     val main = goal.role == Role.MAIN
 
-    Column(Modifier.testTag("GoalDetailScreen").fillMaxSize().verticalScroll(rememberScrollState()).imePadding()) {
+    Column(Modifier.testTag(if (asGoalsTab) "GoalsScreen" else "GoalDetailScreen").fillMaxSize().verticalScroll(rememberScrollState()).imePadding()
+        .then(if (asGoalsTab) Modifier.statusBarsPadding() else Modifier)) {
+        if (asGoalsTab && mode == Mode.View) app.slothandsteady.ui.components.ScreenTitle("Goals")
         if (showBack || mode != Mode.View) BackBar(if (mode == Mode.View) "Goal" else if (mode == Mode.Edit) "Edit goal" else "New main goal",
             { if (mode == Mode.View) onBack() else mode = Mode.View })
         when (val m = mode) {
@@ -105,8 +116,21 @@ fun GoalDetailScreen(model: AppModel, plan: Plan, state: State, today: LocalDate
                     Column {
                         Text(goal.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                         GoalPhrase(s, Modifier.padding(top = 4.dp))
-                        StaggerRail(s.rail, number, s.phrase, Modifier.padding(top = 12.dp), big = true)
                     }
+                }
+                // the goal's whole plan as one lap of the track, every week marked (D62)
+                s.lap?.let { lap ->
+                    val c = lap.countdown(today)
+                    val sub = if (lap.kind == app.slothandsteady.engine.LapKind.MONTH || c.figure == "Today" || c.figure == "Done") null else Fmt.date(lap.end, today)
+                    Box(Modifier.fillMaxWidth().drawBehind { drawRect(lineColor, size = size.copy(height = 2.dp.toPx())) }.padding(start = 10.dp, end = 10.dp, top = 6.dp)) {
+                        LoopTrack(listOf(LoopLane(number, lap.at, s.rail)), "Lane $number: ${s.phrase}. ${c.figure} ${c.words}.", big = true,
+                            weeks = lap.weeks.takeIf { it in 2..30 } ?: 0,
+                            startLabel = if (lap.kind == app.slothandsteady.engine.LapKind.RACE) "Start · race day" else null,
+                            finishLabel = app.slothandsteady.ui.today.finishLabel(lap.kind)) { LoopInfield(c.figure, c.words, sub, big = true) }
+                    }
+                    Text("One lap is the whole plan. The flag is where you should be today; your marker is " + when (s.trend) {
+                        app.slothandsteady.engine.Trend.AHEAD -> "ahead of it."; app.slothandsteady.engine.Trend.BEHIND -> "behind it."; else -> "on it." },
+                        Modifier.padding(horizontal = 22.dp).padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 LaneEnd()
                 Column(Modifier.padding(horizontal = 22.dp)) {
@@ -142,6 +166,7 @@ fun GoalDetailScreen(model: AppModel, plan: Plan, state: State, today: LocalDate
                     }
                     Spacer(Modifier.height(24.dp))
                 }
+                if (asGoalsTab) { LastWeek(plan, state, today); Spacer(Modifier.height(24.dp)) }
             }
         }
     }
