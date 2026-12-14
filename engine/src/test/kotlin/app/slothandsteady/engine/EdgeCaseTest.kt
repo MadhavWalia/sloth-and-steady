@@ -97,6 +97,15 @@ class EdgeCaseTest {
         noted.forEach { w -> assertTrue("week ${w.index}: \"${w.note}\"", w.note!!.startsWith("Break until")) }
     }
 
+    /** Seen in CI: a break planned from next Monday left that week without its note (the plan hadn't moved yet). */
+    @Test fun aWeekWithAPlannedBreakSaysSoBeforeItStarts() {
+        val goal = half(LocalDate.of(2027, 3, 21))
+        val brk = Break("x", "Tokyo", start.plusWeeks(1), start.plusWeeks(1).plusDays(3), mode = BreakMode.EASY_IF_POSSIBLE)
+        val plan = Engine.build(State(goals = listOf(goal), breaks = listOf(brk)), start)
+        val week = plan.weeks.first { w -> w.days.any { it.brk != null } }
+        assertTrue("week ${week.index}: \"${week.note}\"", week.note?.startsWith("Break until") == true)
+    }
+
     /** D50 number rules: one number per phrase, no decimals on long goals, predictions to the minute. */
     @Test fun phrasesAndFactsFollowTheNumberRules() {
         val today = start.plusWeeks(5).plusDays(5)
