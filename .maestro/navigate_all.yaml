@@ -1,4 +1,4 @@
-# Every destination, a goal's detail and Back. Runs on the phone and the tablet (navigation rail).
+# Every destination, a goal's detail, Back and swiping between tabs (D63). Runs on the phone and the tablet (navigation rail).
 # fixture: mid_plan
 appId: app.slothandsteady.debug
 ---
@@ -32,3 +32,21 @@ appId: app.slothandsteady.debug
 - back
 - assertVisible:
     id: "TodayScreen"
+# a swipe moves one tab either way; Plan's week stays put
+- swipe:
+    direction: LEFT
+- waitForAnimationToEnd
+- assertVisible:
+    id: "PlanScreen"
+# still on the current week: a swipe never changes it
+- assertNotVisible: "Go to this week"
+- swipe:
+    direction: LEFT
+- waitForAnimationToEnd
+- assertVisible:
+    id: "GoalsScreen"
+- swipe:
+    direction: RIGHT
+- waitForAnimationToEnd
+- assertVisible:
+    id: "PlanScreen"
