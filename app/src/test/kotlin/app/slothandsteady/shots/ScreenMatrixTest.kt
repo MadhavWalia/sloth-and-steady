@@ -139,6 +139,13 @@ class ScreenMatrixTest(private val case: Case) {
             Case("you", "mid_plan", width = T),
             // Appearance (D62): Dark picked; the app follows it
             Case("you", "mid_plan", state = "appearance-dark", dark = true, mutate = { it.copy(settings = it.settings.copy(theme = "dark")) }, steps = listOf("scroll:AppearanceHint")),
+            // the Session guide (D64): the list from You, then an entry
+            Case("you", "mid_plan", state = "guide", steps = listOf("scroll:SessionGuideRow", "SessionGuideRow")),
+            Case("you", "mid_plan", state = "guide", dark = true, steps = listOf("scroll:SessionGuideRow", "SessionGuideRow")),
+            Case("you", "mid_plan", state = "guide", font = Font.F200, width = S, steps = listOf("scroll:SessionGuideRow", "SessionGuideRow")),
+            Case("you", "mid_plan", state = "guide", width = T, steps = listOf("scroll:SessionGuideRow", "SessionGuideRow")),
+            Case("you", "mid_plan", state = "guide-intervals", steps = listOf("scroll:SessionGuideRow", "SessionGuideRow", "scroll:GuideRow-INTERVALS", "GuideRow-INTERVALS")),
+            Case("you", "mid_plan", state = "guide-intervals", dark = true, steps = listOf("scroll:SessionGuideRow", "SessionGuideRow", "scroll:GuideRow-INTERVALS", "GuideRow-INTERVALS")),
         ) + listOf(
             Case("setup", "first_run", state = "welcome"),
             Case("setup", "first_run", state = "welcome", dark = true),

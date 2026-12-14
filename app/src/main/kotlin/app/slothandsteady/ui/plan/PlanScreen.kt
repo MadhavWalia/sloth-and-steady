@@ -58,7 +58,7 @@ import java.time.LocalDate
 import androidx.compose.ui.platform.testTag
 
 @Composable
-fun PlanScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snackbar: SnackbarHostState) {
+fun PlanScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snackbar: SnackbarHostState, onOpenGuide: () -> Unit = {}) {
     val current = plan.weekOf(today)?.index ?: if (plan.weeks.isNotEmpty() && today.isAfter(plan.weeks.last().monday)) plan.weeks.size else 1
     var index by rememberSaveable { mutableIntStateOf(current) }
     var sheet by remember { mutableStateOf<Day?>(null) }
@@ -96,7 +96,7 @@ fun PlanScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snac
         LaneEnd()
         Spacer(Modifier.padding(bottom = 24.dp))
     }
-    sheet?.let { d -> DaySheet(d, plan, model, today, onDismiss = { sheet = null }) { msg -> scope.launch { snackbar.showSnackbar(msg) } } }
+    sheet?.let { d -> DaySheet(d, plan, model, today, onDismiss = { sheet = null }, onGuide = onOpenGuide) { msg -> scope.launch { snackbar.showSnackbar(msg) } } }
 }
 
 /** A following week's header in the scrolling list: its number, dates and facts, without the arrows. */

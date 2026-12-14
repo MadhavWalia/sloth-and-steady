@@ -45,7 +45,7 @@ import app.slothandsteady.ui.components.LaneRow
 import app.slothandsteady.ui.components.LoopInfield
 import app.slothandsteady.ui.components.LoopLane
 import app.slothandsteady.ui.components.LoopTrack
-import app.slothandsteady.ui.day.Strength
+import app.slothandsteady.engine.Strength
 import app.slothandsteady.ui.theme.bib
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter

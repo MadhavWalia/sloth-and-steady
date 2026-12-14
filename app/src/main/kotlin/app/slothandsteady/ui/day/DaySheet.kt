@@ -37,32 +37,21 @@ import app.slothandsteady.engine.parseTime
 import app.slothandsteady.ui.Fmt
 import app.slothandsteady.ui.components.PillButton
 import app.slothandsteady.ui.components.typeLabel
+import app.slothandsteady.engine.Strength
 import java.time.LocalDate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.semantics
 import app.slothandsteady.ui.components.exposed
 
-/** Strength routines carried over from Sub4 (lld/11-open-questions.md Q7). */
-object Strength {
-    fun rows(code: String): List<Pair<String, String>> = when (code) {
-        "A" -> listOf("Goblet squat, later back squat" to "3 × 8", "Romanian deadlift" to "3 × 8", "Bulgarian split squat" to "3 × 8 each",
-            "Single-leg calf raise" to "3 × 12–15 each", "Bent-knee calf raise" to "3 × 15", "Side plank" to "3 × 30–45 s each", "Dead bug" to "3 × 10 each")
-        "B" -> listOf("Step-up, knee-high box" to "3 × 10 each", "Single-leg Romanian deadlift" to "3 × 8 each", "Hip thrust" to "3 × 10",
-            "Hamstring slider curl" to "3 × 6–8", "Calf drop off a step, 3 s down" to "3 × 12 each", "Pogo hops" to "3 × 20", "Pallof press" to "3 × 10 each")
-        "R" -> listOf("Glute bridge" to "2 × 12", "Clamshell" to "2 × 15 each", "Calf raise" to "2 × 15", "Bird dog" to "2 × 8 each",
-            "Dead bug" to "2 × 8 each", "Calf, hamstring, hip flexor stretch" to "30 s each")
-        else -> emptyList()
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DaySheet(day: Day, plan: Plan, model: AppModel, today: LocalDate, onDismiss: () -> Unit, onMessage: (String) -> Unit) {
+fun DaySheet(day: Day, plan: Plan, model: AppModel, today: LocalDate, onDismiss: () -> Unit, onGuide: (() -> Unit)? = null, onMessage: (String) -> Unit) {
     val s = day.session
     var logOpen by remember { mutableStateOf(false) }
     var moveOpen by remember { mutableStateOf(false) }
     var checkOpen by remember { mutableStateOf(false) }
+    var howOpen by remember { mutableStateOf(false) }
     val canLog = !day.date.isAfter(today) && s.actionable
     val timed = s.type == SessionType.TIME_TRIAL || s.type == SessionType.RACE
 
@@ -102,7 +91,9 @@ fun DaySheet(day: Day, plan: Plan, model: AppModel, today: LocalDate, onDismiss:
             }
             // quieter actions as short text buttons in one row (D52)
             val canMove = !day.date.isBefore(today) && s.type != SessionType.RACE && s.actionable
-            if (canLog || canMove) Row(Modifier.padding(top = 8.dp)) {
+            val canHow = app.slothandsteady.engine.Guide.kindOf(s) != null
+            if (canLog || canMove || canHow) androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 8.dp)) {
+                if (canHow) app.slothandsteady.ui.learn.HowToRunAction(s, { howOpen = true })
                 if (canLog) app.slothandsteady.ui.components.TextAction(if (timed) "Log time" else "Log run", { logOpen = true })
                 if (canLog && s.readinessCheck && day.done) app.slothandsteady.ui.components.TextAction("Readiness check", { checkOpen = true })
                 if (canMove) app.slothandsteady.ui.components.TextAction("Move", { moveOpen = true })
@@ -110,6 +101,8 @@ fun DaySheet(day: Day, plan: Plan, model: AppModel, today: LocalDate, onDismiss:
         }
     }
 
+    if (howOpen) app.slothandsteady.ui.learn.HowToRunSheet(s, day.date, plan, today, onDismiss = { howOpen = false },
+        onGuide = onGuide?.let { g -> { onDismiss(); g() } })
     if (logOpen) LogDialog(day, timed, (plan.goal as? app.slothandsteady.engine.RaceGoal)?.distanceM, onDismiss = { logOpen = false }) { km, sec ->
         if (timed && sec != null) {
             val dist = if (s.type == SessionType.RACE) (plan.goal as? app.slothandsteady.engine.RaceGoal)?.distanceM ?: (s.km * 1000)

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -48,8 +49,10 @@ import java.time.LocalDate
 import androidx.compose.ui.platform.testTag
 
 @Composable
-fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snackbar: SnackbarHostState, onOpenGoal: (String) -> Unit = {}) {
+fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, snackbar: SnackbarHostState, onOpenGoal: (String) -> Unit = {}, onOpenGuide: () -> Unit = {}) {
     var sheet by remember { mutableStateOf<Day?>(null) }
+    // the How to run it sheet (D64)
+    var howTo by remember { mutableStateOf<Day?>(null) }
     val scope = rememberCoroutineScope()
     val day = plan.day(today)
     val week = plan.weekOf(today)
@@ -58,7 +61,8 @@ fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, sna
         TopBar(today)
         NowLane(day, plan, onOpen = { sheet = it },
             onDone = { d -> if (!d.done) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm); model.update { Actions.toggleDone(it, d.date) }; if (d.session.readinessCheck && !d.done) sheet = d },
-            onSkip = { d -> model.update { Actions.setStatus(it, d.date, if (d.skipped) null else Status.SKIPPED) } }, today = today)
+            onSkip = { d -> model.update { Actions.setStatus(it, d.date, if (d.skipped) null else Status.SKIPPED) } }, today = today,
+            onHowTo = { howTo = it })
         // one goal: its lane carries the looped track and three facts (D62); more goals: name, rail, phrase (D50)
         if (plan.standings.size == 1) plan.standings[0].let { s -> OneGoalLane(s, plan, today) { onOpenGoal(s.goalId) } }
         else plan.standings.forEachIndexed { i, s -> GoalLane(i + 1, s, onClick = { onOpenGoal(s.goalId) }) }
@@ -66,7 +70,8 @@ fun TodayScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, sna
         // then Tomorrow with its figures, This week in words, and the last run (D62)
         TodayRows(plan, state, today) { sheet = it }
     }
-    sheet?.let { d -> DaySheet(d, plan, model, today, onDismiss = { sheet = null }) { msg -> scope.launch { snackbar.showSnackbar(msg) } } }
+    sheet?.let { d -> DaySheet(d, plan, model, today, onDismiss = { sheet = null }, onGuide = onOpenGuide) { msg -> scope.launch { snackbar.showSnackbar(msg) } } }
+    howTo?.let { d -> app.slothandsteady.ui.learn.HowToRunSheet(d.session, d.date, plan, today, onDismiss = { howTo = null }, onGuide = onOpenGuide) }
 }
 
 @Composable
@@ -80,7 +85,8 @@ fun TopBar(today: LocalDate) {
 }
 
 @Composable
-fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit, onSkip: (Day) -> Unit, today: LocalDate = LocalDate.now()) {
+fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit, onSkip: (Day) -> Unit, today: LocalDate = LocalDate.now(),
+            onHowTo: ((Day) -> Unit)? = null) {
     // today sits on the infield (D51); the NOW label is green, Done stays clay (act now)
     val x = app.slothandsteady.ui.theme.Sloth.colors
     LaneRow("NOW", if (day != null) Modifier.clickable { onOpen(day) } else Modifier, tag = "NowLane", gutterColor = x.good, background = x.infield,
@@ -130,8 +136,11 @@ fun NowLane(day: Day?, plan: Plan, onOpen: (Day) -> Unit, onDone: (Day) -> Unit,
                 StrengthRoutine(s)
                 strengthCoaching(s)?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyMedium, color = x.infieldMuted) }
             }
+            // what this session is and how to run it (D64): a text action, left-aligned with the title
+            if (onHowTo != null && s.actionable) app.slothandsteady.ui.learn.HowToRunAction(s, { onHowTo(day) },
+                Modifier.padding(top = 4.dp).offset(x = (-8).dp))
             if (s.actionable) {
-                app.slothandsteady.ui.components.ButtonRow(Modifier.padding(top = 16.dp)) {
+                app.slothandsteady.ui.components.ButtonRow(Modifier.padding(top = if (onHowTo != null && app.slothandsteady.engine.Guide.kindOf(s) != null) 4.dp else 16.dp)) {
                     when {
                         day.done -> { PillButton("Done", { onDone(day) }, Modifier.weight(1f), done = true); PillButton("Undo", { onDone(day) }, filled = false) }
                         day.skipped -> { PillButton("Skipped", { onSkip(day) }, Modifier.weight(1f), filled = false, tag = "SkipButton"); PillButton("Undo", { onSkip(day) }, filled = false) }

@@ -127,7 +127,7 @@ class ComponentSheetsTest {
         val rest = m.weeks.flatMap { it.days }.first { it.session.type == SessionType.REST && !it.date.isBefore(mid.state.main!!.start) }
         val ill = m.weeks.flatMap { it.days }.first { it.brk != null && it.session.type == SessionType.BREAK }
         val e = plan(edge)
-        Caption("to do"); NowLane(today, m, {}, {}, {})
+        Caption("to do, with How to run it (D64)"); NowLane(today, m, {}, {}, {}, onHowTo = {})
         Caption("done"); NowLane(with(Status.DONE), m, {}, {}, {})
         Caption("skipped"); NowLane(with(Status.SKIPPED), m, {}, {}, {})
         Caption("rest day"); NowLane(rest, m, {}, {}, {})
@@ -174,6 +174,53 @@ class ComponentSheetsTest {
     @Test fun loopLight() = sheet("LoopTrack_states", false) { Loops() }
     @Test fun loopDark() = sheet("LoopTrack_states", true) { Loops() }
     @Test fun loopLarge() = sheet("LoopTrack_states", false, Font.F200) { Loops() }
+
+    // ---------- SessionShape: effort over time (D64) ----------
+
+    @Composable private fun Shapes() {
+        val m = plan(mid)
+        val pad = Modifier.padding(horizontal = 16.dp)
+        fun shape(s: app.slothandsteady.engine.Session) = app.slothandsteady.engine.Guide.explain(s, m)!!.shape!!
+        val L = app.slothandsteady.engine.Library
+        Caption("fartlek: brisk efforts, easy jogs"); app.slothandsteady.ui.components.SessionShape(shape(L.base[1].session()), pad)
+        Caption("hills: short spikes, walk or jog down"); app.slothandsteady.ui.components.SessionShape(shape(L.base[0].session()), pad)
+        Caption("tempo: one block"); app.slothandsteady.ui.components.SessionShape(shape(L.build[0].session()), pad)
+        Caption("intervals: harder, longer jogs"); app.slothandsteady.ui.components.SessionShape(shape(L.build[2].session()), pad)
+        Caption("easy run with strides"); app.slothandsteady.ui.components.SessionShape(shape(L.easy(6.0, strides = true)), pad)
+        Caption("long run, last part at goal pace"); app.slothandsteady.ui.components.SessionShape(shape(L.long(16.0, 4.0)), pad)
+        Caption("time trial"); app.slothandsteady.ui.components.SessionShape(shape(L.timeTrial(5000.0)), pad)
+        Caption("thumbnails, for the guide's rows")
+        Row(pad, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            listOf(L.base[1], L.base[0], L.build[0], L.build[1], L.build[2]).forEach { app.slothandsteady.ui.components.SessionShape(shape(it.session()), thumb = true) }
+        }
+    }
+
+    @Test fun shapeLight() = sheet("SessionShape_states", false) { Shapes() }
+    @Test fun shapeDark() = sheet("SessionShape_states", true) { Shapes() }
+    @Test fun shapeLarge() = sheet("SessionShape_states", false, Font.F200) { Shapes() }
+
+    // ---------- How to run it: the sheet's content (D64); the sheet itself is a separate window ----------
+
+    @Composable private fun HowTo(kind: String) {
+        val m = plan(mid)
+        val G = app.slothandsteady.engine.Guide
+        val pad = Modifier.padding(horizontal = 24.dp)
+        when (kind) {
+            "run" -> {
+                app.slothandsteady.ui.learn.Explanation(G.explain(app.slothandsteady.engine.Library.base[1].session(), m)!!, "Today's session", m, mid.today, {}, pad)
+            }
+            "strength" -> {
+                app.slothandsteady.ui.learn.Explanation(G.explain(app.slothandsteady.engine.Session(app.slothandsteady.engine.SessionType.STRENGTH, "Strength A", strength = "A"), m)!!, "Today's session", m, mid.today, {}, pad)
+                Caption("a phase, from the guide")
+                app.slothandsteady.ui.learn.Explanation(G.explain(app.slothandsteady.engine.Guide.Kind.BUILD, m, mid.today), null, m, mid.today, null, pad)
+            }
+        }
+    }
+
+    @Test fun howToLight() = sheet("HowToRun_fartlek", false) { HowTo("run") }
+    @Test fun howToDark() = sheet("HowToRun_fartlek", true) { HowTo("run") }
+    @Test fun howToLarge() = sheet("HowToRun_fartlek", false, Font.F200) { HowTo("run") }
+    @Test fun howToStrength() = sheet("HowToRun_strength", false) { HowTo("strength") }
 
     // ---------- Buttons ----------
 

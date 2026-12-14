@@ -20,6 +20,8 @@ data class Session(
     val optional: Boolean = false,
     /** The last session of a build-up stage carries the readiness check. */
     val readinessCheck: Boolean = false,
+    /** The repetitions of a quality session, for its explanation (D64). */
+    val work: Quality? = null,
 ) {
     val isRun: Boolean get() = type in RUN_TYPES
     /** Sessions that can be marked done or skipped. */
@@ -57,8 +59,36 @@ data class Quality(val label: String, val reps: Int, val repM: Int = 0, val repM
         return q
     }
 
-    fun session(detail: String = "2 km easy, the reps, 2 km easy.") =
-        Session(SessionType.QUALITY, title, detail, km, pace = pace)
+    /** What happens between repetitions (D64): "a 2 min jog", "a jog back down"; empty for one continuous effort. */
+    val recovery: String get() = when {
+        reps <= 1 -> ""
+        pace == Pace.HILL -> "a jog back down"
+        pace == Pace.FARTLEK -> "a ${repMin}\u00A0min jog"
+        pace == Pace.THRESHOLD -> "a 1\u00A0min jog"
+        pace == Pace.INTERVAL -> "a 2–3\u00A0min jog"
+        pace == Pace.REPETITION -> "a ${distanceText(repM)} jog"
+        else -> "a 2\u00A0min jog"
+    }
+
+    /** Recovery minutes, for the session's shape. */
+    val recoveryMin: Double get() = when {
+        reps <= 1 -> 0.0
+        pace == Pace.HILL -> repSec * 2 / 60.0
+        pace == Pace.FARTLEK -> repMin.toDouble()
+        pace == Pace.THRESHOLD -> 1.0
+        pace == Pace.INTERVAL -> 2.5
+        pace == Pace.REPETITION -> repM / 1000.0 * 7
+        else -> 2.0
+    }
+
+    fun session(detail: String = defaultDetail) =
+        Session(SessionType.QUALITY, title, detail, km, pace = pace, work = this)
+
+    private val defaultDetail: String get() = when {
+        reps <= 1 -> "2\u00A0km easy, the effort, 2\u00A0km easy."
+        pace == Pace.INTERVAL || pace == Pace.REPETITION -> "2\u00A0km easy and 4 strides, the reps with ${recovery} between, 2\u00A0km easy."
+        else -> "2\u00A0km easy, the reps with ${recovery} between, 2\u00A0km easy."
+    }
 }
 
 object Library {

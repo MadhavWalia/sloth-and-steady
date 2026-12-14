@@ -66,6 +66,10 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = tab.ordinal) { Tab.entries.size }
     // the goal whose detail is open (D50); Back closes it before anything else
     var openGoal by rememberSaveable { mutableStateOf<String?>(null) }
+    // the Session guide (D64): open over the tab, and the kind open in it
+    var guide by rememberSaveable { mutableStateOf(false) }
+    var guideKind by rememberSaveable { mutableStateOf<String?>(null) }
+    val openGuide: () -> Unit = { guide = true; guideKind = null }
     val snackbar = remember { SnackbarHostState() }
 
     LaunchedEffect(Unit) {
@@ -122,7 +126,7 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
         bottomBar = {
             if (!wide) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { t ->
-                    NavigationBarItem(selected = shown == t, onClick = { tab = t; openGoal = null }, modifier = Modifier.testTag("Nav-${t.label}"), icon = { Icon(painterResource(t.icon), null) }, label = { label(t) }, colors = itemColors)
+                    NavigationBarItem(selected = shown == t, onClick = { tab = t; openGoal = null; guide = false }, modifier = Modifier.testTag("Nav-${t.label}"), icon = { Icon(painterResource(t.icon), null) }, label = { label(t) }, colors = itemColors)
                 }
             }
         },
@@ -130,7 +134,7 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().padding(inner)) {
             if (wide) androidx.compose.material3.NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 Tab.entries.forEach { t ->
-                    androidx.compose.material3.NavigationRailItem(selected = shown == t, onClick = { tab = t; openGoal = null }, modifier = Modifier.testTag("Nav-${t.label}"), icon = { Icon(painterResource(t.icon), null) }, label = { label(t) },
+                    androidx.compose.material3.NavigationRailItem(selected = shown == t, onClick = { tab = t; openGoal = null; guide = false }, modifier = Modifier.testTag("Nav-${t.label}"), icon = { Icon(painterResource(t.icon), null) }, label = { label(t) },
                         colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
                             selectedIconColor = MaterialTheme.colorScheme.onSurface, selectedTextColor = MaterialTheme.colorScheme.onSurface,
                             indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -144,16 +148,22 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
               val goal = openGoal
               // a goal opened from a tab covers it (not in the two-pane Goals view); swiping waits until it is closed
               val detail = goal != null && !(twoPane && tab == Tab.GOALS && !oneGoal)
-              androidx.compose.animation.Crossfade(detail, label = "detail") { covered ->
-                if (covered && goal != null) Box(Modifier.widthIn(max = 720.dp)) { GoalDetailScreen(model, plan, state, today, goal, onBack = { openGoal = null }) }
+              // what covers the tabs: nothing (0), a goal's detail (1) or the Session guide (2)
+              val cover = if (guide) 2 else if (detail) 1 else 0
+              androidx.compose.animation.Crossfade(cover, label = "detail") { covered ->
+                if (covered == 2) Box(Modifier.widthIn(max = 720.dp)) {
+                    app.slothandsteady.ui.learn.SessionGuideScreen(plan, today, guideKind?.let { k -> app.slothandsteady.engine.Guide.Kind.valueOf(k) },
+                        onOpen = { guideKind = it?.name }, onBack = { guide = false })
+                }
+                else if (covered == 1 && goal != null) Box(Modifier.widthIn(max = 720.dp)) { GoalDetailScreen(model, plan, state, today, goal, onBack = { openGoal = null }) }
                 else androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }, key = { Tab.entries[it].name }) { page ->
                   val current = Tab.entries[page]
                   // on wide screens the lanes stop at a readable 720 dp, centred
                   Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = if (twoPane && current == Tab.GOALS && !oneGoal) 1200.dp else 720.dp)) {
                       when (current) {
-                        Tab.TODAY -> TodayScreen(model, plan, state, today, snackbar) { open(it) }
-                        Tab.PLAN -> PlanScreen(model, plan, state, today, snackbar)
+                        Tab.TODAY -> TodayScreen(model, plan, state, today, snackbar, { open(it) }, openGuide)
+                        Tab.PLAN -> PlanScreen(model, plan, state, today, snackbar, openGuide)
                         Tab.GOALS -> if (oneGoal) GoalDetailScreen(model, plan, state, today, plan.standings[0].goalId, onBack = { tab = Tab.TODAY }, showBack = false, asGoalsTab = true)
                         else if (twoPane) androidx.compose.foundation.layout.Row {
                             Box(Modifier.weight(0.42f)) { GoalsScreen(plan, state, today, { openGoal = it }, selected = goal ?: plan.standings.firstOrNull()?.goalId) }
@@ -161,7 +171,7 @@ fun AppRoot(model: AppModel, fixedToday: LocalDate? = null, startTab: Tab = Tab.
                                 (goal ?: plan.standings.firstOrNull()?.goalId)?.let { GoalDetailScreen(model, plan, state, today, it, onBack = { openGoal = null }, showBack = false) }
                             }
                         } else GoalsScreen(plan, state, today, { openGoal = it })
-                        Tab.YOU -> YouScreen(model, plan, state, today) { open(it) }
+                        Tab.YOU -> YouScreen(model, plan, state, today, { open(it) }, openGuide)
                       }
                     }
                   }

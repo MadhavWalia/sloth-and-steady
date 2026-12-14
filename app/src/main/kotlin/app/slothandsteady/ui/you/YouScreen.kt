@@ -74,7 +74,7 @@ var youExtras: @Composable (AppModel, State) -> Unit = { _, _ -> }
  * A goal's own actions (edit, remove, change main goal) live in its detail, opened from here or from Today.
  */
 @Composable
-fun YouScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, onOpenGoal: (String) -> Unit = {}) {
+fun YouScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, onOpenGoal: (String) -> Unit = {}, onOpenGuide: () -> Unit = {}) {
     var editing by remember { mutableStateOf<Editing?>(null) }
     BackHandler(enabled = editing != null) { editing = null }
 
@@ -100,13 +100,13 @@ fun YouScreen(model: AppModel, plan: Plan, state: State, today: LocalDate, onOpe
                         onDelete = e.brk?.let { b -> { model.update { Actions.removeBreak(it, b.id) }; editing = null } }, onCancel = { editing = null })
                 }
             }
-            null -> Overview(model, state, today, onOpenGoal, onEdit = { editing = it })
+            null -> Overview(model, state, today, onOpenGoal, onOpenGuide, onEdit = { editing = it })
         }
     }
 }
 
 @Composable
-private fun Overview(model: AppModel, state: State, today: LocalDate, onOpenGoal: (String) -> Unit, onEdit: (Editing) -> Unit) {
+private fun Overview(model: AppModel, state: State, today: LocalDate, onOpenGoal: (String) -> Unit, onOpenGuide: () -> Unit, onEdit: (Editing) -> Unit) {
     Column(Modifier.statusBarsPadding()) { ScreenTitle("You") }
     SectionTitle("Goals", Modifier.padding(horizontal = 22.dp))
     state.goals.forEachIndexed { i, g ->
@@ -133,6 +133,11 @@ private fun Overview(model: AppModel, state: State, today: LocalDate, onOpenGoal
         }, onClick = { onEdit(Editing.BreakEdit(b)) }, modifier = Modifier.testTag("BreakRow-${b.start}"))
     }
     AddRow("Add break", { onEdit(Editing.BreakEdit(null)) })
+    LaneEnd()
+
+    // what each session means and how to run it (D64)
+    SectionTitle("Session guide", Modifier.padding(horizontal = 22.dp))
+    app.slothandsteady.ui.learn.SessionGuideRow(onOpenGuide)
     LaneEnd()
 
     Column(Modifier.padding(horizontal = 22.dp)) {

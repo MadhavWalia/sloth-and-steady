@@ -1,0 +1,38 @@
+# How to run it (D64): Today's link opens the sheet, the sheet opens the Session guide, the guide opens an entry; Back returns.
+# fixture: mid_plan
+appId: app.slothandsteady.debug
+---
+- launchApp
+- assertVisible:
+    id: "TodayScreen"
+- tapOn:
+    id: "HowToRunItButton"
+- assertVisible:
+    id: "HowToRunSheet"
+- assertVisible: "How it should feel"
+- takeScreenshot: how_to_run
+- scrollUntilVisible:
+    element:
+      id: "SessionGuideButton"
+- tapOn:
+    id: "SessionGuideButton"
+- assertVisible:
+    id: "SessionGuideScreen"
+- takeScreenshot: guide
+- scrollUntilVisible:
+    element:
+      id: "GuideRow-INTERVALS"
+- tapOn:
+    id: "GuideRow-INTERVALS"
+- assertVisible:
+    id: "GuideEntryScreen"
+- assertVisible: "Your next one.*"
+- takeScreenshot: guide_entry
+- back
+- waitForAnimationToEnd
+- assertVisible:
+    id: "SessionGuideScreen"
+- back
+- waitForAnimationToEnd
+- assertVisible:
+    id: "TodayScreen"
